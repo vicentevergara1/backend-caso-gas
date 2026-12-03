@@ -10,6 +10,9 @@ import cl.duoc.gaselvolcan.repository.ProductRepository;
 import cl.duoc.gaselvolcan.repository.UserRepository;
 
 import java.util.HashSet;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import org.springframework.beans.factory.annotation.Value;
 import java.util.List;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -22,8 +25,11 @@ public class OrderService {
     private final OrderRepository orders;
     private final ProductRepository products;
     private final UserRepository users;
-    public OrderService(OrderRepository orders, ProductRepository products, UserRepository users) {
+    private final String dispatchKey;
+    public OrderService(OrderRepository orders, ProductRepository products, UserRepository users,
+                        @Value("${app.dispatch-internal-token:}") String dispatchKey) {
         this.orders = orders; this.products = products; this.users = users;
+        this.dispatchKey = dispatchKey;
     }
 
     @Transactional
@@ -69,6 +75,23 @@ public class OrderService {
     public List<ApiModels.OrderView> mine(String email) {
         return orders.findByUserIdOrderByCreatedAtDesc(findUser(email).id).stream()
             .map(ApiModels.OrderView::from).toList();
+    }
+    @Transactional
+    public ApiModels.OrderView updateStatus(Long id, String status, String suppliedKey, String actorEmail) {
+        if (dispatchKey.isBlank() || !MessageDigest.isEqual(
+            dispatchKey.getBytes(StandardCharsets.UTF_8), suppliedKey.getBytes(StandardCharsets.UTF_8))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acceso restringido al servicio de despacho");
+        }
+        UserAccount actor = findUser(actorEmail);
+        if (!actor.enabled || !(actor.role == UserAccount.Role.ROLE_ADMIN ||
+            actor.role == UserAccount.Role.ROLE_OPERADORA || actor.role == UserAccount.Role.ROLE_REPARTIDOR))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Operación no permitida");
+        if (!Set.of("ASIGNADO", "EN_CAMINO", "ENTREGADO").contains(status))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Estado de despacho inválido");
+        OrderEntity order = orders.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido inexistente"));
+        order.status = status;
+        return ApiModels.OrderView.from(order);
     }
     private UserAccount findUser(String email) {
         return users.findByEmailIgnoreCase(email)

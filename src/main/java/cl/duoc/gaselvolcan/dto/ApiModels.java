@@ -15,11 +15,17 @@ public final class ApiModels {
     public record RegisterRequest(@NotBlank String name, @Email @NotBlank String email,
                                   @NotBlank @Size(min = 8, max = 72) String password) {}
     public record LoginRequest(@Email @NotBlank String email, @NotBlank String password) {}
-    public record UserView(Long id, String name, String email, String role) {
+    public record UserView(Long id, String name, String email, String role, boolean enabled) {
         public static UserView from(UserAccount user) {
-            return new UserView(user.id, user.name, user.email, user.role.name().replace("ROLE_", ""));
+            return new UserView(user.id, user.name, user.email, user.role.name().replace("ROLE_", ""), user.enabled);
         }
     }
+    public record AdminCreateUser(@NotBlank @Size(max = 120) String name,
+        @Email @NotBlank String email, @NotBlank @Size(min = 8) String password,
+        @NotBlank String role) {}
+    public record AdminUpdateUser(@Size(max = 120) String name, @Email String email,
+        @Size(min = 8) String password, String role, Boolean enabled) {}
+    public record OrderStatusRequest(@NotBlank String status) {}
     public record AuthResponse(String accessToken, UserView user) {}
     public record CategoryView(Long id, String name, String slug) {}
     public record ProductRequest(@NotBlank String name, @NotBlank String category,

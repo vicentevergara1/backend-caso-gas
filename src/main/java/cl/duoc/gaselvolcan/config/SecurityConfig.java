@@ -43,7 +43,7 @@ public class SecurityConfig {
             UserAccount account = users.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new org.springframework.security.core.userdetails.UsernameNotFoundException("Usuario inexistente"));
             return User.withUsername(account.email).password(account.passwordHash)
-                .authorities(account.role.name()).build();
+                .authorities(account.role.name()).disabled(!account.enabled).build();
         };
     }
 
@@ -60,11 +60,24 @@ public class SecurityConfig {
     }
 
     @Bean JwtEncoder jwtEncoder(SecretKey key) { return new NimbusJwtEncoder(new ImmutableSecret<>(key)); }
-    @Bean JwtDecoder jwtDecoder(SecretKey key) {
-        return NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+    @Bean JwtDecoder jwtDecoder(SecretKey key, UserRepository users) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+        decoder.setJwtValidator(new org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator<>(
+            org.springframework.security.oauth2.jwt.JwtValidators.createDefaultWithIssuer("gas-el-volcan"),
+            jwt -> {
+                UserAccount account = users.findByEmailIgnoreCase(jwt.getSubject()).orElse(null);
+                if (account != null && account.enabled && jwt.getClaimAsStringList("roles") != null &&
+                    jwt.getClaimAsStringList("roles").contains(account.role.name()))
+                    return org.springframework.security.oauth2.core.OAuth2TokenValidatorResult.success();
+                return org.springframework.security.oauth2.core.OAuth2TokenValidatorResult.failure(
+                    new org.springframework.security.oauth2.core.OAuth2Error("invalid_token", "Cuenta o permisos inválidos", null));
+            }));
+        return decoder;
     }
 
-    @Bean SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    @Bean SecurityFilterChain securityFilterChain(HttpSecurity http,
+            @Value("${app.public-catalog:false}") boolean catalogPublic,
+            @Value("${app.public-docs:false}") boolean swaggerPublic) throws Exception {
         JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
         roles.setAuthoritiesClaimName("roles");
         roles.setAuthorityPrefix("");
@@ -73,19 +86,40 @@ public class SecurityConfig {
         return http.csrf(csrf -> csrf.disable())
             .cors(cors -> {})
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/**", "/api/v1/categories").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/products", "/api/v1/products/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/api/v1/products/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/v1/products/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.GET, "/api/v1/orders/mine").hasAnyRole("CLIENTE", "ADMIN")
-                .requestMatchers(HttpMethod.GET, "/api/v1/orders/**", "/api/v1/orders").hasAnyRole("ADMIN", "VENDEDOR")
-                .requestMatchers(HttpMethod.POST, "/api/v1/orders").hasAnyRole("ADMIN", "CLIENTE")
-                .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                .anyRequest().authenticated())
+            .authorizeHttpRequests(auth -> {
+                auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
+                    "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll();
+                if (swaggerPublic) auth.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll();
+                else auth.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").authenticated();
+                if (catalogPublic) auth.requestMatchers(HttpMethod.GET,
+                    "/api/v1/products", "/api/v1/products/**", "/api/v1/categories").permitAll();
+                else auth.requestMatchers(HttpMethod.GET,
+                    "/api/v1/products", "/api/v1/products/**", "/api/v1/categories").authenticated();
+                auth.requestMatchers("/api/v1/staff/drivers").hasAnyRole("ADMIN", "OPERADORA");
+                auth.requestMatchers(HttpMethod.PATCH, "/api/v1/orders/*/status")
+                    .hasAnyRole("ADMIN", "OPERADORA", "REPARTIDOR");
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/orders/mine").hasAnyRole("CLIENTE", "ADMIN");
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/orders/**", "/api/v1/orders")
+                    .hasAnyRole("ADMIN", "VENDEDOR", "OPERADORA");
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/orders").hasAnyRole("ADMIN", "CLIENTE");
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/products", "/api/v1/products/**").hasRole("ADMIN");
+                auth.requestMatchers(HttpMethod.PUT, "/api/v1/products/**").hasRole("ADMIN");
+                auth.requestMatchers(HttpMethod.DELETE, "/api/v1/products/**").hasRole("ADMIN");
+                auth.requestMatchers("/api/v1/admin/**").hasRole("ADMIN");
+                auth.anyRequest().authenticated();
+            })
+            .exceptionHandling(errors -> errors
+                .authenticationEntryPoint((request, response, exception) -> {
+                    response.setStatus(401);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"error\":\"Autenticación necesaria\"}");
+                })
+                .accessDeniedHandler((request, response, exception) -> {
+                    response.setStatus(403);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"error\":\"Acceso denegado\"}");
+                }))
             .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
             .build();
     }

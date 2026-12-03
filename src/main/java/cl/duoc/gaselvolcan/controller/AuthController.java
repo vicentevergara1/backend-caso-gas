@@ -51,7 +51,9 @@ public class AuthController {
     }
     @GetMapping("/me") @SecurityRequirement(name = "bearerAuth")
     public ApiModels.UserView me(@AuthenticationPrincipal Jwt jwt) {
-        UserAccount user = users.findByEmailIgnoreCase(jwt.getSubject()).orElseThrow();
+        UserAccount user = users.findByEmailIgnoreCase(jwt.getSubject())
+            .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        if (!user.enabled) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.UNAUTHORIZED);
         return ApiModels.UserView.from(user);
     }
     private ResponseEntity<ApiModels.AuthResponse> tokenResponse(AuthenticationService.Tokens tokens, HttpStatus status) {

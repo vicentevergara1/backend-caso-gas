@@ -15,9 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ApiIntegrationTest {
     @Autowired MockMvc http;
 
-    @Test void publicCatalogIsAvailable() throws Exception {
-        http.perform(get("/api/v1/products")).andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].id").exists());
+    @Test void anonymousCatalogNeedsAuthentication() throws Exception {
+        http.perform(get("/api/v1/products")).andExpect(status().isUnauthorized());
     }
 
     @Test void anonymousCannotModifyProducts() throws Exception {
@@ -36,16 +35,14 @@ class ApiIntegrationTest {
             .andExpect(status().isForbidden());
     }
 
-    @Test void publicCategoriesAreAvailable() throws Exception {
-        http.perform(get("/api/v1/categories"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()", greaterThan(0)));
+    @Test void anonymousCategoriesNeedAuthentication() throws Exception {
+        http.perform(get("/api/v1/categories")).andExpect(status().isUnauthorized());
     }
 
     @Test void catalogGetAllowsConfiguredCorsOrigin() throws Exception {
         http.perform(get("/api/v1/products")
                 .header("Origin", "http://localhost:5173"))
-            .andExpect(status().isOk())
+            .andExpect(status().isUnauthorized())
             .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
             .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
     }
@@ -55,7 +52,7 @@ class ApiIntegrationTest {
                 .header("Origin", "http://localhost:5173")
                 .header("Access-Control-Request-Method", "GET")
                 .header("Access-Control-Request-Headers", "authorization,content-type"))
-            .andExpect(status().isOk())
+            .andExpect(status().isUnauthorized())
             .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
             .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
     }

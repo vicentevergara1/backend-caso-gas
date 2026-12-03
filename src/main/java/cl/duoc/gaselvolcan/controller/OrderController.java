@@ -21,6 +21,13 @@ public class OrderController {
     public ApiModels.OrderView place(@Valid @RequestBody ApiModels.OrderRequest request, @AuthenticationPrincipal Jwt jwt) {
         return service.place(request, jwt.getSubject());
     }
+    @PatchMapping("/{id}/status")
+    public ApiModels.OrderView changeStatus(@PathVariable Long id,
+        @Valid @RequestBody ApiModels.OrderStatusRequest request,
+        @RequestHeader("X-Dispatch-Service-Key") String serviceKey,
+        @AuthenticationPrincipal Jwt jwt) {
+        return service.updateStatus(id, request.status(), serviceKey, jwt.getSubject());
+    }
     @GetMapping public List<ApiModels.OrderView> all() { return service.all(); }
     @GetMapping("/mine") public List<ApiModels.OrderView> mine(@AuthenticationPrincipal Jwt jwt) {
         return service.mine(jwt.getSubject());

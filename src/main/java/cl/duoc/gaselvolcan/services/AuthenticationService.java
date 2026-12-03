@@ -79,6 +79,7 @@ public class AuthenticationService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sesión expirada");
         }
         UserAccount user = session.user;
+        if (!user.enabled) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Cuenta desactivada");
         refreshSessions.delete(session);
         refreshSessions.flush();
         return createTokens(user);
@@ -91,6 +92,7 @@ public class AuthenticationService {
     }
 
     private Tokens createTokens(UserAccount user) {
+        if (!user.enabled) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Cuenta desactivada");
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder().issuer("gas-el-volcan")
             .issuedAt(now).expiresAt(now.plus(Duration.ofMinutes(15)))
