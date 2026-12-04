@@ -9,6 +9,9 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        proyecto: [".", "despachos"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -16,5 +19,5 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - name: Probar backend
-        run: mvn -B test
+      - name: Probar el servicio
+        run: mvn -B -f ${{ matrix.proyecto }}/pom.xml test

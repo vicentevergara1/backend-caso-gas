@@ -1,0 +1,12 @@
+100.48.150.111.nip.io {
+    encode gzip
+
+    # /dispatch/api/v1/... se dirige al servicio de despachos en el puerto 8081
+    handle_path /dispatch/* {
+        reverse_proxy 127.0.0.1:8081
+    }
+
+    handle {
+        reverse_proxy 127.0.0.1:8080
+    }
+}
