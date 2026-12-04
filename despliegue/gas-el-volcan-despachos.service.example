@@ -1,0 +1,18 @@
+[Unit]
+Description=Gas El Volcan - Servicio de Despachos
+After=network-online.target mariadb.service gas-el-volcan.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ec2-user
+WorkingDirectory=/opt/gas-el-volcan
+EnvironmentFile=/etc/gas-el-volcan/dispatch.env
+ExecStart=/usr/bin/java -jar /opt/gas-el-volcan/despachos.jar
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
