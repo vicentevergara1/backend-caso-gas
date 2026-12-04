@@ -2,16 +2,23 @@ package cl.duoc.gaselvolcan.exception;
 
 import cl.duoc.gaselvolcan.dto.ApiModels;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.web.ErrorResponseException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class ApiErrors {
+    private static final Logger log = LoggerFactory.getLogger(ApiErrors.class);
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ApiModels.ErrorResponse> validation(MethodArgumentNotValidException ex) {
         String detail = ex.getBindingResult().getFieldErrors().stream()
@@ -27,5 +34,27 @@ public class ApiErrors {
     @ExceptionHandler(BadCredentialsException.class)
     ResponseEntity<ApiModels.ErrorResponse> credentials(BadCredentialsException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ApiModels.ErrorResponse("Credenciales incorrectas"));
+    }
+    @ExceptionHandler(NoResourceFoundException.class)
+    ResponseEntity<ApiModels.ErrorResponse> notFound(NoResourceFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+            .body(new ApiModels.ErrorResponse("Recurso no encontrado"));
+    }
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<ApiModels.ErrorResponse> methodNotAllowed(HttpRequestMethodNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+            .body(new ApiModels.ErrorResponse("Método no permitido"));
+    }
+    @ExceptionHandler(ErrorResponseException.class)
+    ResponseEntity<ApiModels.ErrorResponse> springError(ErrorResponseException ex) {
+        String detail = ex.getBody().getDetail();
+        return ResponseEntity.status(ex.getStatusCode())
+            .body(new ApiModels.ErrorResponse(detail == null ? "Solicitud inválida" : detail));
+    }
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<ApiModels.ErrorResponse> unexpected(Exception ex) {
+        log.error("Error no controlado en la API", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+            .body(new ApiModels.ErrorResponse("Error interno del servidor"));
     }
 }

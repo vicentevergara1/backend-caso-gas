@@ -61,7 +61,8 @@ public class InitialData {
     }
     private static void operator(UserRepository users, PasswordEncoder encoder, String email, String password,
                                  String name, UserAccount.Role role) {
-        if (!email.isBlank() && password.length() >= 8 && !users.existsByEmailIgnoreCase(email)) {
+        if (!email.isBlank() && password.length() >= 4 && password.length() <= 10
+            && !users.existsByEmailIgnoreCase(email)) {
             users.save(new UserAccount(name, email.trim().toLowerCase(), encoder.encode(password), role));
         }
     }

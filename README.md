@@ -12,7 +12,7 @@ Backend Java 17+ / Spring Boot 3.2.4 para la tienda React. Incluye MySQL/JPA, RE
    ```
 
 3. Configurar variables de entorno según `.env.example`. **El archivo `.env` no se importa automáticamente por Spring Boot**: define estas variables en la terminal o en la configuración Run del IDE. Es imprescindible `JWT_SECRET_BASE64`, un secreto nuevo y aleatorio de 32 bytes codificado en Base64. En Windows puedes ejecutar `powershell -File scripts/generar-secret.ps1` y copiar el resultado a `JWT_SECRET_BASE64` dentro de `.env`.
-4. Para crear el usuario administrativo en la primera ejecución, define `ADMIN_EMAIL` y `ADMIN_PASSWORD` (mínimo 8 caracteres). De igual forma `SELLER_EMAIL` y `SELLER_PASSWORD` para vendedor. No publiques esas claves ni las incluyas en capturas.
+4. Para crear el usuario administrativo en la primera ejecución, define `ADMIN_EMAIL` y `ADMIN_PASSWORD` (entre 4 y 10 caracteres). De igual forma `SELLER_EMAIL` y `SELLER_PASSWORD` para vendedor. Los correos deben usar `@duoc.cl`, `@profesor.duoc.cl` o `@gmail.com`. No publiques esas claves ni las incluyas en capturas.
 5. Iniciar desde la raíz de este repositorio:
 
    ```bash
@@ -41,6 +41,8 @@ Los permisos se comprueban en **Spring Security**, incluso si alguien intenta ll
 - `POST /api/v1/auth/refresh`: renueva la sesión (7 días) con cookie HttpOnly y rota el token de refresco almacenado como hash SHA-256.
 - `POST /api/v1/auth/logout`: invalida el token de renovación y expira la cookie.
 - `GET /api/v1/auth/me`: consulta los datos del usuario autenticado.
+- Validaciones de acceso: correo de máximo 100 caracteres con dominio `@duoc.cl`, `@profesor.duoc.cl` o `@gmail.com`; contraseña de 4 a 10 caracteres.
+- Los errores `400`, `401`, `403`, `404`, `405` y `500` usan el cuerpo `{ "error": "..." }`.
 
 Para desarrollo local con Vite en `http://localhost:5173`, usa `FRONTEND_ORIGIN=http://localhost:5173`, `COOKIE_SAME_SITE=Lax` y `COOKIE_SECURE=false`. En una implementación HTTPS con frontend/backend en sitios distintos, configura el origen exacto, `COOKIE_SAME_SITE=None`, `COOKIE_SECURE=true` y HTTPS **antes de publicar**. No uses orígenes `*` con credenciales.
 

@@ -10,11 +10,22 @@ import java.time.Instant;
 import java.util.List;
 
 public final class ApiModels {
+    private static final String ALLOWED_EMAIL_DOMAINS =
+        "(?i)^[A-Z0-9._%+-]+@(duoc\\.cl|profesor\\.duoc\\.cl|gmail\\.com)$";
+
     private ApiModels() {}
 
-    public record RegisterRequest(@NotBlank String name, @Email @NotBlank String email,
-                                  @NotBlank @Size(min = 8, max = 72) String password) {}
-    public record LoginRequest(@Email @NotBlank String email, @NotBlank String password) {}
+    public record RegisterRequest(@NotBlank String name,
+                                  @NotBlank @Size(max = 100) @Email
+                                  @Pattern(regexp = ALLOWED_EMAIL_DOMAINS,
+                                      message = "Dominio de correo no permitido")
+                                  String email,
+                                  @NotBlank @Size(min = 4, max = 10) String password) {}
+    public record LoginRequest(@NotBlank @Size(max = 100) @Email
+                               @Pattern(regexp = ALLOWED_EMAIL_DOMAINS,
+                                   message = "Dominio de correo no permitido")
+                               String email,
+                               @NotBlank @Size(min = 4, max = 10) String password) {}
     public record UserView(Long id, String name, String email, String role) {
         public static UserView from(UserAccount user) {
             return new UserView(user.id, user.name, user.email, user.role.name().replace("ROLE_", ""));
@@ -37,7 +48,11 @@ public final class ApiModels {
     public record CartLine(@NotBlank String id, @NotNull @Min(1) @Max(50) Integer qty) {}
     public record OrderRequest(@NotEmpty List<@Valid CartLine> items,
                                @NotBlank String name, @NotBlank String phone,
-                               @Email @NotBlank String email, @NotBlank String address,
+                               @NotBlank @Size(max = 100) @Email
+                               @Pattern(regexp = ALLOWED_EMAIL_DOMAINS,
+                                   message = "Dominio de correo no permitido")
+                               String email,
+                               @NotBlank String address,
                                @NotBlank String commune,
                                @NotBlank @Pattern(regexp = "card|transfer|cash") String paymentMethod) {}
     public record OrderLineView(String productId, String productName, int unitPrice, int quantity) {}
