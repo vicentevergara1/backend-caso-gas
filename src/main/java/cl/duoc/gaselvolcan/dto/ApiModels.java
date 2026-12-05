@@ -15,7 +15,7 @@ public final class ApiModels {
 
     private ApiModels() {}
 
-    public record RegisterRequest(@NotBlank String name,
+    public record RegisterRequest(@NotBlank @Size(max = 120) String name,
                                   @NotBlank @Size(max = 100) @Email
                                   @Pattern(regexp = ALLOWED_EMAIL_DOMAINS,
                                       message = "Dominio de correo no permitido")
