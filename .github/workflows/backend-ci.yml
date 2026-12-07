@@ -16,5 +16,11 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - name: Probar backend
-        run: mvn -B test
+      - name: Probar y empaquetar
+        run: mvn -B verify
+      - name: SpotBugs
+        run: mvn -B spotbugs:check
+      - name: OWASP dependency-check
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: mvn -B org.owasp:dependency-check-maven:check

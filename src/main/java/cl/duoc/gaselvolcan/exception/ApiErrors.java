@@ -4,6 +4,7 @@ import cl.duoc.gaselvolcan.dto.ApiModels;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -62,6 +63,12 @@ public class ApiErrors {
         String detail = ex.getBody().getDetail();
         return ResponseEntity.status(ex.getStatusCode())
             .body(new ApiModels.ErrorResponse(detail == null ? "Solicitud inválida" : detail));
+    }
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ApiModels.ErrorResponse> integrity(DataIntegrityViolationException ex) {
+        log.warn("Violación de integridad de datos");
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(new ApiModels.ErrorResponse("El dato entra en conflicto con otro existente"));
     }
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiModels.ErrorResponse> unexpected(Exception ex) {

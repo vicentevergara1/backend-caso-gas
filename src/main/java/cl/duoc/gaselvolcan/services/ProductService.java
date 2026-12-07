@@ -6,8 +6,10 @@ import cl.duoc.gaselvolcan.model.Product;
 import cl.duoc.gaselvolcan.repository.CategoryRepository;
 import cl.duoc.gaselvolcan.repository.ProductRepository;
 
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,13 +19,16 @@ import org.springframework.web.server.ResponseStatusException;
 public class ProductService {
     private final ProductRepository products;
     private final CategoryRepository categories;
+
     public ProductService(ProductRepository products, CategoryRepository categories) {
         this.products = products; this.categories = categories;
     }
 
     @Transactional(readOnly = true)
-    public List<ApiModels.ProductView> all() {
-        return products.findAll().stream().map(ApiModels.ProductView::from).toList();
+    public List<ApiModels.ProductView> all(boolean criticalOnly) {
+        return products.findAll().stream()
+            .filter(product -> !criticalOnly || product.stock <= product.criticalStock)
+            .map(ApiModels.ProductView::from).toList();
     }
 
     @Transactional(readOnly = true)
@@ -34,25 +39,43 @@ public class ProductService {
 
     @Transactional
     public ApiModels.ProductView create(ApiModels.ProductRequest request) {
-        Product product = new Product("producto-" + UUID.randomUUID(), "", category(request.category()),
-            1, 0, "", "", false);
+        String code = request.code().trim();
+        if (products.existsByCodeIgnoreCase(code))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un producto con ese código");
+        Product product = new Product("producto-" + UUID.randomUUID(), code, "", category(request.category()),
+            request.price(), 0, 0, "", "", false);
         fill(product, request);
-        return ApiModels.ProductView.from(products.save(product));
+        try {
+            return ApiModels.ProductView.from(products.saveAndFlush(product));
+        } catch (DataIntegrityViolationException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un producto con ese código");
+        }
     }
 
     @Transactional
     public ApiModels.ProductView update(String id, ApiModels.ProductRequest request) {
         Product product = products.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto inexistente"));
+        String code = request.code().trim();
+        products.findByCodeIgnoreCase(code)
+            .filter(other -> !other.id.equals(product.id))
+            .ifPresent(other -> {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ya existe un producto con ese código");
+            });
         fill(product, request);
-        return ApiModels.ProductView.from(products.save(product));
+        try {
+            return ApiModels.ProductView.from(products.saveAndFlush(product));
+        } catch (DataIntegrityViolationException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un producto con ese código");
+        }
     }
 
     @Transactional
     public void delete(String id) {
-        if (!products.existsById(id))
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto inexistente");
-        products.deleteById(id);
+        Product product = products.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto inexistente"));
+        products.delete(product);
     }
 
     private Category category(String name) {
@@ -61,19 +84,20 @@ public class ProductService {
     }
 
     private void fill(Product product, ApiModels.ProductRequest input) {
-        String image = input.image().trim();
-        boolean staticImage = image.matches("[A-Za-z0-9._-]{1,100}\\.(png|jpe?g|webp|avif)");
-        boolean uploadedImage = image.matches("(?s)data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]{1,280000}");
-        if (!staticImage && !uploadedImage)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Imagen inválida o demasiado grande");
-        if (input.name().trim().length() > 130 || input.description().trim().length() > 2000)
+        String image = input.image() == null ? "" : input.image().trim();
+        if (!image.isEmpty() && !image.matches(ApiModels.IMAGE_PATTERN))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Imagen inválida: usa un nombre de archivo de public/assets/images");
+        String description = input.description() == null ? "" : input.description().trim();
+        if (input.name().trim().length() > 100 || description.length() > 500)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Texto demasiado largo");
+        product.code = input.code().trim();
         product.name = input.name().trim();
         product.category = category(input.category());
-        product.price = input.price();
+        product.price = input.price().setScale(2, RoundingMode.HALF_UP);
         product.stock = input.stock();
+        product.criticalStock = input.criticalStock();
         product.image = image;
-        product.description = input.description().trim();
+        product.description = description;
         product.featured = Boolean.TRUE.equals(input.featured());
     }
 }

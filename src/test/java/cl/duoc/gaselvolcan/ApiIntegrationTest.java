@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -12,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
 class ApiIntegrationTest {
     @Autowired MockMvc http;
 
@@ -25,7 +27,9 @@ class ApiIntegrationTest {
 
     @Test void publicCatalogIsAvailable() throws Exception {
         http.perform(get("/api/v1/products")).andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].id").exists());
+            .andExpect(jsonPath("$[0].id").exists())
+            .andExpect(jsonPath("$[0].code").exists())
+            .andExpect(jsonPath("$[0].price").isNumber());
     }
 
     @Test void anonymousCannotModifyProducts() throws Exception {
@@ -36,7 +40,8 @@ class ApiIntegrationTest {
     }
 
     @Test void clientRegistrationDoesNotGrantAdminPermissions() throws Exception {
-        String body = "{\"name\":\"Cliente de prueba\",\"email\":\"cliente-unico@gmail.com\",\"password\":\"Prueba123\"}";
+        String body = "{\"run\":\"30000001\",\"firstName\":\"Cliente\",\"lastName\":\"Prueba\","
+            + "\"email\":\"cliente-unico@gmail.com\",\"password\":\"Prueba123\"}";
         String jwt = new com.fasterxml.jackson.databind.ObjectMapper()
             .readTree(http.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
                 .content(body)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
@@ -48,7 +53,8 @@ class ApiIntegrationTest {
     }
 
     @Test void registrationRejectsForeignEmailDomain() throws Exception {
-        String body = "{\"name\":\"Cliente de prueba\",\"email\":\"cliente@test.cl\",\"password\":\"Prueba123\"}";
+        String body = "{\"run\":\"30000002\",\"firstName\":\"Cliente\",\"lastName\":\"Prueba\","
+            + "\"email\":\"cliente@test.cl\",\"password\":\"Prueba123\"}";
         http.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
             .content(body))
             .andExpect(status().isBadRequest())
@@ -56,17 +62,28 @@ class ApiIntegrationTest {
     }
 
     @Test void registrationRejectsShortPassword() throws Exception {
-        String body = "{\"name\":\"Cliente de prueba\",\"email\":\"cliente-corto@gmail.com\",\"password\":\"123\"}";
+        String body = "{\"run\":\"30000003\",\"firstName\":\"Cliente\",\"lastName\":\"Prueba\","
+            + "\"email\":\"cliente-corto@gmail.com\",\"password\":\"123\"}";
         http.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
             .content(body))
             .andExpect(status().isBadRequest());
     }
 
     @Test void registrationRejectsLongPassword() throws Exception {
-        String body = "{\"name\":\"Cliente de prueba\",\"email\":\"cliente-largo@gmail.com\",\"password\":\"12345678901\"}";
+        String body = "{\"run\":\"30000004\",\"firstName\":\"Cliente\",\"lastName\":\"Prueba\","
+            + "\"email\":\"cliente-largo@gmail.com\",\"password\":\"12345678901\"}";
         http.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
             .content(body))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test void registrationRejectsInvalidRun() throws Exception {
+        String body = "{\"run\":\"12AB\",\"firstName\":\"Cliente\",\"lastName\":\"Prueba\","
+            + "\"email\":\"cliente-run@gmail.com\",\"password\":\"1234\"}";
+        http.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+            .content(body))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error").value(containsString("RUN")));
     }
 
     @Test void loginRejectsForeignEmailDomain() throws Exception {
@@ -95,5 +112,16 @@ class ApiIntegrationTest {
             .contentType(MediaType.APPLICATION_JSON).content("{}"))
             .andExpect(status().isMethodNotAllowed())
             .andExpect(jsonPath("$.error").value("Método no permitido"));
+    }
+
+    @Test void openApiIncludesNewEndpoints() throws Exception {
+        http.perform(get("/v3/api-docs"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.paths['/api/v1/contact'].post").exists())
+            .andExpect(jsonPath("$.paths['/api/v1/admin/users'].post").exists())
+            .andExpect(jsonPath("$.paths['/api/v1/orders/{id}/status'].patch").exists())
+            .andExpect(jsonPath("$.components.schemas.UserView").exists())
+            .andExpect(jsonPath("$.components.schemas.ProductView").exists())
+            .andExpect(jsonPath("$.components.schemas.ContactView").exists());
     }
 }

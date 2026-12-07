@@ -1,22 +1,62 @@
 package cl.duoc.gaselvolcan.model;
 
 import jakarta.persistence.*;
+import java.time.LocalDate;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "usuario")
 public class UserAccount {
     public enum Role { ROLE_ADMIN, ROLE_VENDEDOR, ROLE_CLIENTE }
+
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
-    
+
+    @Column(nullable = false, unique = true, length = 9) public String run;
+
+    /** Nombre completo derivado de firstName + lastName; se conserva por compatibilidad. */
     @Column(nullable = false, length = 120) public String name;
-    
+
+    @Column(nullable = false, length = 50) public String firstName;
+
+    @Column(nullable = false, length = 100) public String lastName;
+
     @Column(nullable = false, unique = true, length = 180) public String email;
-    
+
     @Column(nullable = false) public String passwordHash;
-    
-    @Enumerated(EnumType.STRING) @Column(nullable = false, length = 25) public Role role;
+
+    @Column(name = "birth_date") public LocalDate birthDate;
+
+    @Column(length = 100) public String region;
+
+    @Column(length = 100) public String commune;
+
+    @Column(length = 300) public String address;
+
+    @Enumerated(EnumType.STRING) @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false, length = 25) public Role role;
+
     protected UserAccount() {}
-    public UserAccount(String name, String email, String passwordHash, Role role) {
-        this.name = name; this.email = email; this.passwordHash = passwordHash; this.role = role;
+
+    public UserAccount(String run, String firstName, String lastName, String email,
+                       String passwordHash, LocalDate birthDate, String region,
+                       String commune, String address, Role role) {
+        this.run = run;
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.name = (firstName + " " + lastName).trim();
+        if (this.name.length() > 120) this.name = this.name.substring(0, 120);
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.birthDate = birthDate;
+        this.region = region;
+        this.commune = commune;
+        this.address = address;
+        this.role = role;
+    }
+
+    public void refreshName() {
+        String fullName = (firstName + " " + lastName).trim();
+        this.name = fullName.length() > 120 ? fullName.substring(0, 120) : fullName;
     }
 }

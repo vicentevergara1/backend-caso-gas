@@ -11,7 +11,9 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Base64;
+import java.util.HashSet;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -35,6 +37,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.filter.CorsFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -42,6 +45,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
+    private static final String[] SWAGGER_PATHS =
+        {"/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**"};
+
     @Bean PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
 
     @Bean UserDetailsService userDetailsService(UserRepository users) {
@@ -70,7 +76,11 @@ public class SecurityConfig {
         return NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
     }
 
-    @Bean SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper) throws Exception {
+    @Bean SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
+                                                   @Value("${app.security.strict:false}") boolean strictSecurity,
+                                                   @Value("${app.cors-origin}") String corsOrigin)
+            throws Exception {
+        List<String> origins = origins(corsOrigin);
         JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
         roles.setAuthoritiesClaimName("roles");
         roles.setAuthorityPrefix("");
@@ -78,6 +88,9 @@ public class SecurityConfig {
         converter.setJwtGrantedAuthoritiesConverter(roles);
         return http.csrf(csrf -> csrf.disable())
             .cors(cors -> {})
+            .addFilterBefore(new OriginCheckFilter(new HashSet<>(origins), objectMapper), CorsFilter.class)
+            .headers(headers -> headers
+                .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31_536_000)))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(errors -> errors
                 .authenticationEntryPoint((request, response, exception) ->
@@ -86,19 +99,27 @@ public class SecurityConfig {
                 .accessDeniedHandler((request, response, exception) ->
                     writeJsonError(response, HttpServletResponse.SC_FORBIDDEN,
                         "No autorizado", objectMapper)))
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/**", "/api/v1/categories").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/products", "/api/v1/products/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/api/v1/products/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/v1/products/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.GET, "/api/v1/orders/mine").hasAnyRole("CLIENTE", "ADMIN")
-                .requestMatchers(HttpMethod.GET, "/api/v1/orders/**", "/api/v1/orders").hasAnyRole("ADMIN", "VENDEDOR")
-                .requestMatchers(HttpMethod.POST, "/api/v1/orders").hasAnyRole("ADMIN", "CLIENTE")
-                .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                .anyRequest().authenticated())
+            .authorizeHttpRequests(auth -> {
+                auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
+                if (strictSecurity) {
+                    auth.requestMatchers(SWAGGER_PATHS).hasRole("ADMIN");
+                } else {
+                    auth.requestMatchers(SWAGGER_PATHS).permitAll();
+                }
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
+                        "/api/v1/auth/refresh", "/api/v1/auth/logout", "/api/v1/contact").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/**",
+                        "/api/v1/categories").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/products", "/api/v1/products/**").hasRole("ADMIN")
+                    .requestMatchers(HttpMethod.PUT, "/api/v1/products/**").hasRole("ADMIN")
+                    .requestMatchers(HttpMethod.DELETE, "/api/v1/products/**").hasRole("ADMIN")
+                    .requestMatchers(HttpMethod.GET, "/api/v1/orders/mine").hasAnyRole("CLIENTE", "ADMIN")
+                    .requestMatchers(HttpMethod.PATCH, "/api/v1/orders/*/status").hasAnyRole("ADMIN", "VENDEDOR")
+                    .requestMatchers(HttpMethod.GET, "/api/v1/orders/**", "/api/v1/orders").hasAnyRole("ADMIN", "VENDEDOR")
+                    .requestMatchers(HttpMethod.POST, "/api/v1/orders").hasAnyRole("ADMIN", "CLIENTE")
+                    .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                    .anyRequest().authenticated();
+            })
             .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
             .build();
     }
@@ -111,9 +132,24 @@ public class SecurityConfig {
         objectMapper.writeValue(response.getWriter(), new ApiModels.ErrorResponse(message));
     }
 
+    private static List<String> origins(String origin) {
+        List<String> origins = Arrays.stream(origin.split(",")).map(String::trim)
+            .filter(value -> !value.isEmpty()).toList();
+        if (origins.isEmpty())
+            throw new IllegalStateException("FRONTEND_ORIGIN debe definir al menos un origen");
+        if (origins.contains("*"))
+            throw new IllegalStateException("FRONTEND_ORIGIN no puede ser '*' cuando se envían credenciales");
+        for (String value : origins) {
+            if (!value.startsWith("http://") && !value.startsWith("https://"))
+                throw new IllegalStateException("Origen CORS inválido: " + value);
+        }
+        return origins;
+    }
+
     @Bean CorsConfigurationSource corsConfigurationSource(@Value("${app.cors-origin}") String origin) {
+        List<String> origins = origins(origin);
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of(origin.split(",")));
+        configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         configuration.setAllowCredentials(true);
