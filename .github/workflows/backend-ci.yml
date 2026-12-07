@@ -20,4 +20,11 @@ jobs:
           java-version: '17'
           cache: maven
       - name: Probar el servicio
-        run: mvn -B -f ${{ matrix.proyecto }}/pom.xml test
+        run: mvn -B -f ${{ matrix.proyecto }}/pom.xml verify
+      - name: Conservar JAR ejecutable del proyecto
+        uses: actions/upload-artifact@v4
+        with:
+          name: jar-${{ matrix.proyecto == '.' && 'principal' || 'despachos' }}
+          path: ${{ matrix.proyecto }}/target/*.jar
+          if-no-files-found: error
+          retention-days: 7
