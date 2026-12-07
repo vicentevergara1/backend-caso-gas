@@ -36,7 +36,6 @@ class DispatchAccessTest {
     void sellerCannotAssignDeliveries() throws Exception {
         http.perform(post("/api/v1/deliveries/assign")
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_VENDEDOR")))
-                .header("Authorization", "Bearer jwt-de-prueba")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"orderId":42,"driverEmail":"repartidor@test.cl",
@@ -48,7 +47,6 @@ class DispatchAccessTest {
     void clientCannotPublishDriverLocation() throws Exception {
         http.perform(patch("/api/v1/deliveries/7/location")
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CLIENTE")))
-                .header("Authorization", "Bearer jwt-de-prueba")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                     {"latitude":-33.45,"longitude":-70.65}"""))
