@@ -1,6 +1,6 @@
 package cl.duoc.gaselvolcan.config;
 
-import cl.duoc.gaselvolcan.dto.ApiModels;
+import cl.duoc.gaselvolcan.dto.common.ErrorResponse;
 import cl.duoc.gaselvolcan.model.UserAccount;
 import cl.duoc.gaselvolcan.repository.UserRepository;
 
@@ -129,7 +129,7 @@ public class SecurityConfig {
         response.setStatus(status);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        objectMapper.writeValue(response.getWriter(), new ApiModels.ErrorResponse(message));
+        objectMapper.writeValue(response.getWriter(), new ErrorResponse(message));
     }
 
     private static List<String> origins(String origin) {

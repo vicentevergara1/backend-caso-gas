@@ -1,6 +1,9 @@
 package cl.duoc.gaselvolcan.services;
 
-import cl.duoc.gaselvolcan.dto.ApiModels;
+import cl.duoc.gaselvolcan.dto.auth.AuthResponse;
+import cl.duoc.gaselvolcan.dto.auth.LoginRequest;
+import cl.duoc.gaselvolcan.dto.auth.RegisterRequest;
+import cl.duoc.gaselvolcan.dto.user.UserView;
 import cl.duoc.gaselvolcan.model.RefreshSession;
 import cl.duoc.gaselvolcan.model.UserAccount;
 import cl.duoc.gaselvolcan.repository.RefreshSessionRepository;
@@ -42,7 +45,7 @@ public class AuthenticationService {
     private final LoginRateLimiter rateLimiter;
     private final SecureRandom random = new SecureRandom();
 
-    public record Tokens(ApiModels.AuthResponse response, String refreshToken) {}
+    public record Tokens(AuthResponse response, String refreshToken) {}
 
     public AuthenticationService(UserRepository users, RefreshSessionRepository refreshSessions,
                                  PasswordEncoder encoder, AuthenticationManager manager,
@@ -53,7 +56,7 @@ public class AuthenticationService {
     }
 
     @Transactional
-    public Tokens register(ApiModels.RegisterRequest request) {
+    public Tokens register(RegisterRequest request) {
         String email = request.email().trim().toLowerCase();
         String run = request.run().trim();
         if (users.existsByEmailIgnoreCase(email))
@@ -74,7 +77,7 @@ public class AuthenticationService {
     }
 
     @Transactional
-    public Tokens login(ApiModels.LoginRequest request, String clientKey) {
+    public Tokens login(LoginRequest request, String clientKey) {
         String email = request.email().trim().toLowerCase();
         String key = email + "|" + clientKey;
         rateLimiter.check(key);
@@ -132,7 +135,7 @@ public class AuthenticationService {
         random.nextBytes(bytes);
         String rawRefresh = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         refreshSessions.save(new RefreshSession(user, hash(rawRefresh), now.plus(Duration.ofDays(7))));
-        return new Tokens(new ApiModels.AuthResponse(accessToken, ApiModels.UserView.from(user)), rawRefresh);
+        return new Tokens(new AuthResponse(accessToken, UserView.from(user)), rawRefresh);
     }
 
     private static String clean(String value) {

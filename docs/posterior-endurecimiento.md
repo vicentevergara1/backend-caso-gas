@@ -79,6 +79,19 @@ No se deben subir estos valores al repositorio.
 - Limitación: el tope es por usuario, no por dispositivo; no hay revocación
   global explícita más allá de cambiar la contraseña o eliminar al usuario.
 
+## Política de contraseñas — deuda técnica
+
+- La regla vigente es de **4 a 10 caracteres** en registro, login y
+  administración de usuarios. Se mantiene por compatibilidad con el contrato
+  v2, los usuarios sembrados y las pruebas existentes.
+- Es una política débil frente a estándares actuales: no exige longitud mínima
+  de 8, complejidad ni bloqueo de contraseñas comprometidas.
+- Endurecerla no es un cambio estructural: exige coordinar el contrato del
+  frontend, actualizar `RegisterRequest`, `LoginRequest`, `AdminUserRequest`,
+  `InitialData`, pruebas y documentación, y definir una estrategia para
+  usuarios existentes con contraseñas fuera del nuevo rango.
+- Queda fuera de esta refactorización de DTO para no alterar el contrato HTTP.
+
 ## Riesgos residuales
 
 - No hay HTTPS configurado en la aplicación; debe terminar en un proxy o
@@ -87,6 +100,8 @@ No se deben subir estos valores al repositorio.
 - No hay paginación por decisión de contrato.
 - dependency-check depende de la clave NVD en CI.
 - El rate limit es local a la instancia.
+- La política de contraseñas es débil (4 a 10 caracteres); se mantiene por
+  compatibilidad con el contrato v2 y queda como deuda técnica.
 - Las entidades conservan campos públicos y no usan `@Version`; es convención
   del proyecto y queda como deuda técnica.
 

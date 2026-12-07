@@ -1,6 +1,7 @@
 package cl.duoc.gaselvolcan.services;
 
-import cl.duoc.gaselvolcan.dto.ApiModels;
+import cl.duoc.gaselvolcan.dto.contact.ContactRequest;
+import cl.duoc.gaselvolcan.dto.contact.ContactView;
 import cl.duoc.gaselvolcan.model.ContactMessage;
 import cl.duoc.gaselvolcan.repository.ContactRepository;
 
@@ -14,9 +15,9 @@ public class ContactService {
     public ContactService(ContactRepository messages) { this.messages = messages; }
 
     @Transactional
-    public ApiModels.ContactView create(ApiModels.ContactRequest request) {
+    public ContactView create(ContactRequest request) {
         ContactMessage message = messages.saveAndFlush(new ContactMessage(
             request.name().trim(), request.email().trim().toLowerCase(), request.comment().trim()));
-        return ApiModels.ContactView.from(message);
+        return ContactView.from(message);
     }
 }

@@ -1,6 +1,7 @@
 package cl.duoc.gaselvolcan.controller;
 
-import cl.duoc.gaselvolcan.dto.ApiModels;
+import cl.duoc.gaselvolcan.dto.product.ProductRequest;
+import cl.duoc.gaselvolcan.dto.product.ProductView;
 import cl.duoc.gaselvolcan.services.ProductService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,25 +22,25 @@ public class ProductController {
 
     @GetMapping
     @Operation(summary = "Lista el catálogo; criticalStock=true filtra stock bajo")
-    public List<ApiModels.ProductView> all(
+    public List<ProductView> all(
         @RequestParam(name = "criticalStock", defaultValue = "false") boolean criticalStock) {
         return service.all(criticalStock);
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Obtiene un producto por id")
-    public ApiModels.ProductView one(@PathVariable String id) { return service.one(id); }
+    public ProductView one(@PathVariable String id) { return service.one(id); }
 
     @PostMapping @ResponseStatus(HttpStatus.CREATED) @SecurityRequirement(name = "bearerAuth")
     @Operation(summary = "Crea un producto; el código debe ser único")
-    public ApiModels.ProductView create(@Valid @RequestBody ApiModels.ProductRequest request) {
+    public ProductView create(@Valid @RequestBody ProductRequest request) {
         return service.create(request);
     }
 
     @PutMapping("/{id}") @SecurityRequirement(name = "bearerAuth")
     @Operation(summary = "Actualiza un producto")
-    public ApiModels.ProductView update(@PathVariable String id,
-                                        @Valid @RequestBody ApiModels.ProductRequest request) {
+    public ProductView update(@PathVariable String id,
+                              @Valid @RequestBody ProductRequest request) {
         return service.update(id, request);
     }
 

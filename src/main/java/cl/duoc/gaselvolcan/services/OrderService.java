@@ -1,6 +1,8 @@
 package cl.duoc.gaselvolcan.services;
 
-import cl.duoc.gaselvolcan.dto.ApiModels;
+import cl.duoc.gaselvolcan.dto.order.CartLine;
+import cl.duoc.gaselvolcan.dto.order.OrderRequest;
+import cl.duoc.gaselvolcan.dto.order.OrderView;
 import cl.duoc.gaselvolcan.model.OrderEntity;
 import cl.duoc.gaselvolcan.model.OrderLine;
 import cl.duoc.gaselvolcan.model.OrderStatus;
@@ -31,7 +33,7 @@ public class OrderService {
     }
 
     @Transactional
-    public ApiModels.OrderView place(ApiModels.OrderRequest request, String email) {
+    public OrderView place(OrderRequest request, String email) {
         UserAccount account = findUser(email);
         OrderEntity order = new OrderEntity();
         order.user = account;
@@ -45,7 +47,7 @@ public class OrderService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Demasiados productos en el pedido");
         Set<String> used = new HashSet<>();
         BigDecimal total = BigDecimal.ZERO;
-        for (ApiModels.CartLine line : request.items()) {
+        for (CartLine line : request.items()) {
             if (!used.add(line.id()))
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Producto repetido en el pedido");
             Product product = products.lockById(line.id())
@@ -59,35 +61,35 @@ public class OrderService {
             order.items.add(new OrderLine(order, product, line.qty()));
         }
         order.total = total.setScale(2, RoundingMode.HALF_UP);
-        return ApiModels.OrderView.from(orders.saveAndFlush(order));
+        return OrderView.from(orders.saveAndFlush(order));
     }
 
     @Transactional
-    public ApiModels.OrderView updateStatus(Long id, OrderStatus next) {
+    public OrderView updateStatus(Long id, OrderStatus next) {
         OrderEntity order = orders.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido inexistente"));
         if (!order.status.canTransitionTo(next))
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "Transición de estado no permitida: " + order.status + " -> " + next);
         order.status = next;
-        return ApiModels.OrderView.from(orders.saveAndFlush(order));
+        return OrderView.from(orders.saveAndFlush(order));
     }
 
     @Transactional(readOnly = true)
-    public List<ApiModels.OrderView> all() {
-        return orders.findAllByOrderByCreatedAtDesc().stream().map(ApiModels.OrderView::from).toList();
+    public List<OrderView> all() {
+        return orders.findAllByOrderByCreatedAtDesc().stream().map(OrderView::from).toList();
     }
 
     @Transactional(readOnly = true)
-    public ApiModels.OrderView one(Long id) {
-        return ApiModels.OrderView.from(orders.findById(id)
+    public OrderView one(Long id) {
+        return OrderView.from(orders.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido inexistente")));
     }
 
     @Transactional(readOnly = true)
-    public List<ApiModels.OrderView> mine(String email) {
+    public List<OrderView> mine(String email) {
         return orders.findByUserIdOrderByCreatedAtDesc(findUser(email).id).stream()
-            .map(ApiModels.OrderView::from).toList();
+            .map(OrderView::from).toList();
     }
 
     private UserAccount findUser(String email) {

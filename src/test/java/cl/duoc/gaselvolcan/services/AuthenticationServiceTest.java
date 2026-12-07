@@ -1,6 +1,6 @@
 package cl.duoc.gaselvolcan.services;
 
-import cl.duoc.gaselvolcan.dto.ApiModels;
+import cl.duoc.gaselvolcan.dto.auth.RegisterRequest;
 import cl.duoc.gaselvolcan.repository.RefreshSessionRepository;
 import cl.duoc.gaselvolcan.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ class AuthenticationServiceTest {
         when(users.existsByRun(anyString())).thenReturn(false);
         when(encoder.encode(anyString())).thenReturn("hash");
         when(users.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("duplicado"));
-        ApiModels.RegisterRequest request = new ApiModels.RegisterRequest("30000500", "Race",
+        RegisterRequest request = new RegisterRequest("30000500", "Race",
             "Condition", "race@gmail.com", "1234", LocalDate.of(1990, 1, 1),
             null, null, null);
 

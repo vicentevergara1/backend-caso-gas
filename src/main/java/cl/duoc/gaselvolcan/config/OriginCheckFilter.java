@@ -1,6 +1,7 @@
 package cl.duoc.gaselvolcan.config;
 
-import cl.duoc.gaselvolcan.dto.ApiModels;
+import cl.duoc.gaselvolcan.dto.common.ErrorResponse;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -35,7 +36,7 @@ public class OriginCheckFilter extends OncePerRequestFilter {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-            objectMapper.writeValue(response.getWriter(), new ApiModels.ErrorResponse("Origen no permitido"));
+            objectMapper.writeValue(response.getWriter(), new ErrorResponse("Origen no permitido"));
             return;
         }
         filterChain.doFilter(request, response);

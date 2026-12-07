@@ -42,6 +42,12 @@ siendo `docs/api-contract.md` del repositorio del frontend
   runtime (`ddl-auto=validate`). H2 usa `create-drop` en pruebas.
 - **Errores:** todos los errores usan `{ "error": "..." }`, incluidos `401`,
   `403` por origen y las validaciones.
+- **DTO:** separados por funcionalidad en `dto/auth`, `dto/user`,
+  `dto/product`, `dto/order`, `dto/contact` y `dto/common`. Los patrones
+  compartidos viven en `ValidationPatterns`; los `from()` simples se mantienen
+  dentro de cada `View`.
+- **Contraseñas:** la política de 4 a 10 caracteres se conserva por
+  compatibilidad con el contrato v2 y queda registrada como deuda técnica.
 
 ## Verificación global
 
@@ -51,6 +57,6 @@ mvn -B spotbugs:check       # análisis estático
 mvn -B verify               # empaquetado y pruebas
 ```
 
-Resultado local al cierre: **49 pruebas, 0 fallos** (48 H2 + 1 MySQL real),
+Resultado local al cierre: **54 pruebas, 0 fallos** (53 H2 + 1 MySQL real),
 SpotBugs sin hallazgos y Flyway validado sobre MySQL 8.4 tanto en base vacía
 como en una base con el esquema anterior.

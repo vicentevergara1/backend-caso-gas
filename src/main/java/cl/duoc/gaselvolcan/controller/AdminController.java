@@ -1,6 +1,7 @@
 package cl.duoc.gaselvolcan.controller;
 
-import cl.duoc.gaselvolcan.dto.ApiModels;
+import cl.duoc.gaselvolcan.dto.user.AdminUserRequest;
+import cl.duoc.gaselvolcan.dto.user.UserView;
 import cl.duoc.gaselvolcan.services.UserService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -25,19 +26,19 @@ public class AdminController {
 
     @GetMapping
     @Operation(summary = "Lista todos los usuarios")
-    public List<ApiModels.UserView> all() { return service.all(); }
+    public List<UserView> all() { return service.all(); }
 
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Crea un usuario con rol ADMIN, VENDEDOR o CLIENTE")
     @ApiResponse(responseCode = "409", description = "Correo o RUN duplicado")
-    public ApiModels.UserView create(@Valid @RequestBody ApiModels.AdminUserRequest request) {
+    public UserView create(@Valid @RequestBody AdminUserRequest request) {
         return service.create(request);
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "Actualiza un usuario; si se omite password se conserva")
-    public ApiModels.UserView update(@PathVariable Long id,
-                                     @Valid @RequestBody ApiModels.AdminUserRequest request) {
+    public UserView update(@PathVariable Long id,
+                           @Valid @RequestBody AdminUserRequest request) {
         return service.update(id, request);
     }
 

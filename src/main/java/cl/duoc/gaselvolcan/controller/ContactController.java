@@ -1,6 +1,7 @@
 package cl.duoc.gaselvolcan.controller;
 
-import cl.duoc.gaselvolcan.dto.ApiModels;
+import cl.duoc.gaselvolcan.dto.contact.ContactRequest;
+import cl.duoc.gaselvolcan.dto.contact.ContactView;
 import cl.duoc.gaselvolcan.services.ContactService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,7 +22,7 @@ public class ContactController {
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Registra una consulta de contacto")
     @ApiResponse(responseCode = "201", description = "Consulta registrada")
-    public ApiModels.ContactView create(@Valid @RequestBody ApiModels.ContactRequest request) {
+    public ContactView create(@Valid @RequestBody ContactRequest request) {
         return service.create(request);
     }
 }

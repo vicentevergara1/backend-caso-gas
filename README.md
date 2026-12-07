@@ -179,7 +179,29 @@ src/main/java/cl/duoc/gaselvolcan/
 │   ├── OrderController.java
 │   └── ProductController.java
 ├── dto/
-│   └── ApiModels.java
+│   ├── auth/
+│   │   ├── AuthResponse.java
+│   │   ├── LoginRequest.java
+│   │   └── RegisterRequest.java
+│   ├── common/
+│   │   ├── ErrorResponse.java
+│   │   └── ValidationPatterns.java
+│   ├── contact/
+│   │   ├── ContactRequest.java
+│   │   └── ContactView.java
+│   ├── order/
+│   │   ├── CartLine.java
+│   │   ├── OrderLineView.java
+│   │   ├── OrderRequest.java
+│   │   ├── OrderStatusRequest.java
+│   │   └── OrderView.java
+│   ├── product/
+│   │   ├── CategoryView.java
+│   │   ├── ProductRequest.java
+│   │   └── ProductView.java
+│   └── user/
+│       ├── AdminUserRequest.java
+│       └── UserView.java
 ├── exception/
 │   └── ApiErrors.java
 ├── model/
@@ -242,7 +264,7 @@ mvn spotbugs:check
 mvn verify
 ```
 
-Estado local: **49 pruebas, 0 fallos** (48 H2 + 1 MySQL), SpotBugs sin
+Estado local: **54 pruebas, 0 fallos** (53 H2 + 1 MySQL), SpotBugs sin
 hallazgos. En CI también se ejecuta OWASP dependency-check; requiere
 `NVD_API_KEY` para descargar la base de vulnerabilidades.
 

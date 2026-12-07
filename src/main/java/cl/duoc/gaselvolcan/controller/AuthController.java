@@ -1,6 +1,9 @@
 package cl.duoc.gaselvolcan.controller;
 
-import cl.duoc.gaselvolcan.dto.ApiModels;
+import cl.duoc.gaselvolcan.dto.auth.AuthResponse;
+import cl.duoc.gaselvolcan.dto.auth.LoginRequest;
+import cl.duoc.gaselvolcan.dto.auth.RegisterRequest;
+import cl.duoc.gaselvolcan.dto.user.UserView;
 import cl.duoc.gaselvolcan.model.UserAccount;
 import cl.duoc.gaselvolcan.repository.UserRepository;
 import cl.duoc.gaselvolcan.services.AuthenticationService;
@@ -47,7 +50,7 @@ public class AuthController {
         @ApiResponse(responseCode = "400", description = "Datos inválidos"),
         @ApiResponse(responseCode = "409", description = "Correo o RUN ya registrado")
     })
-    public ResponseEntity<ApiModels.AuthResponse> register(@Valid @RequestBody ApiModels.RegisterRequest request) {
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
         return tokenResponse(service.register(request), HttpStatus.CREATED);
     }
 
@@ -58,14 +61,14 @@ public class AuthController {
         @ApiResponse(responseCode = "401", description = "Credenciales incorrectas"),
         @ApiResponse(responseCode = "429", description = "Demasiados intentos fallidos")
     })
-    public ResponseEntity<ApiModels.AuthResponse> login(@Valid @RequestBody ApiModels.LoginRequest request,
-                                                        HttpServletRequest httpRequest) {
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request,
+                                              HttpServletRequest httpRequest) {
         return tokenResponse(service.login(request, httpRequest.getRemoteAddr()), HttpStatus.OK);
     }
 
     @PostMapping("/refresh")
     @Operation(summary = "Rota el refresh token y entrega un access token nuevo")
-    public ResponseEntity<ApiModels.AuthResponse> refresh(
+    public ResponseEntity<AuthResponse> refresh(
         @CookieValue(name = COOKIE_NAME, required = false) String refresh) {
         return tokenResponse(service.refresh(refresh), HttpStatus.OK);
     }
@@ -80,13 +83,13 @@ public class AuthController {
 
     @GetMapping("/me") @SecurityRequirement(name = "bearerAuth")
     @Operation(summary = "Devuelve el usuario autenticado")
-    public ApiModels.UserView me(@AuthenticationPrincipal Jwt jwt) {
+    public UserView me(@AuthenticationPrincipal Jwt jwt) {
         UserAccount user = users.findByEmailIgnoreCase(jwt.getSubject())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario no válido"));
-        return ApiModels.UserView.from(user);
+        return UserView.from(user);
     }
 
-    private ResponseEntity<ApiModels.AuthResponse> tokenResponse(AuthenticationService.Tokens tokens, HttpStatus status) {
+    private ResponseEntity<AuthResponse> tokenResponse(AuthenticationService.Tokens tokens, HttpStatus status) {
         return ResponseEntity.status(status).header(HttpHeaders.SET_COOKIE,
             cookie(tokens.refreshToken(), Duration.ofDays(7)))
             .header(HttpHeaders.CACHE_CONTROL, "no-store").body(tokens.response());

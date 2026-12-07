@@ -50,7 +50,11 @@ Estado: completada. Fecha: 2026-12-05.
 
 ## Archivos principales
 
-- `src/main/java/cl/duoc/gaselvolcan/dto/ApiModels.java`
+- `src/main/java/cl/duoc/gaselvolcan/dto/auth/RegisterRequest.java`
+- `src/main/java/cl/duoc/gaselvolcan/dto/auth/LoginRequest.java`
+- `src/main/java/cl/duoc/gaselvolcan/dto/auth/AuthResponse.java`
+- `src/main/java/cl/duoc/gaselvolcan/dto/user/UserView.java`
+- `src/main/java/cl/duoc/gaselvolcan/dto/common/ErrorResponse.java`
 - `src/main/java/cl/duoc/gaselvolcan/controller/AuthController.java`
 - `src/main/java/cl/duoc/gaselvolcan/services/AuthenticationService.java`
 - `src/main/java/cl/duoc/gaselvolcan/services/LoginRateLimiter.java`

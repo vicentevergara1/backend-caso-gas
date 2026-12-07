@@ -1,0 +1,14 @@
+package cl.duoc.gaselvolcan.dto.auth;
+
+import static cl.duoc.gaselvolcan.dto.common.ValidationPatterns.ALLOWED_EMAIL_DOMAINS;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+public record LoginRequest(
+    @NotBlank @Size(max = 100) @Email
+    @Pattern(regexp = ALLOWED_EMAIL_DOMAINS, message = "Dominio de correo no permitido")
+    String email,
+    @NotBlank @Size(min = 4, max = 10) String password) {}

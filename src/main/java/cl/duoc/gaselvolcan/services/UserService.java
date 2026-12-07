@@ -1,6 +1,7 @@
 package cl.duoc.gaselvolcan.services;
 
-import cl.duoc.gaselvolcan.dto.ApiModels;
+import cl.duoc.gaselvolcan.dto.user.AdminUserRequest;
+import cl.duoc.gaselvolcan.dto.user.UserView;
 import cl.duoc.gaselvolcan.model.UserAccount;
 import cl.duoc.gaselvolcan.repository.OrderRepository;
 import cl.duoc.gaselvolcan.repository.RefreshSessionRepository;
@@ -28,12 +29,12 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public List<ApiModels.UserView> all() {
-        return users.findAll().stream().map(ApiModels.UserView::from).toList();
+    public List<UserView> all() {
+        return users.findAll().stream().map(UserView::from).toList();
     }
 
     @Transactional
-    public ApiModels.UserView create(ApiModels.AdminUserRequest request) {
+    public UserView create(AdminUserRequest request) {
         String email = request.email().trim().toLowerCase();
         String run = request.run().trim();
         if (users.existsByEmailIgnoreCase(email))
@@ -47,7 +48,7 @@ public class UserService {
                 request.lastName().trim(), email, encoder.encode(request.password()),
                 request.birthDate(), clean(request.region()), clean(request.commune()),
                 clean(request.address()), role(request.role())));
-            return ApiModels.UserView.from(user);
+            return UserView.from(user);
         } catch (DataIntegrityViolationException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "El correo o RUN ya está registrado");
@@ -55,7 +56,7 @@ public class UserService {
     }
 
     @Transactional
-    public ApiModels.UserView update(Long id, ApiModels.AdminUserRequest request) {
+    public UserView update(Long id, AdminUserRequest request) {
         UserAccount user = users.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario inexistente"));
         String email = request.email().trim().toLowerCase();
@@ -84,7 +85,7 @@ public class UserService {
         if (request.password() != null && !request.password().isBlank())
             user.passwordHash = encoder.encode(request.password());
         try {
-            return ApiModels.UserView.from(users.saveAndFlush(user));
+            return UserView.from(users.saveAndFlush(user));
         } catch (DataIntegrityViolationException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "El correo o RUN ya está registrado");

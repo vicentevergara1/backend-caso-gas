@@ -1,6 +1,9 @@
 package cl.duoc.gaselvolcan.services;
 
-import cl.duoc.gaselvolcan.dto.ApiModels;
+import static cl.duoc.gaselvolcan.dto.common.ValidationPatterns.IMAGE_PATTERN;
+
+import cl.duoc.gaselvolcan.dto.product.ProductRequest;
+import cl.duoc.gaselvolcan.dto.product.ProductView;
 import cl.duoc.gaselvolcan.model.Category;
 import cl.duoc.gaselvolcan.model.Product;
 import cl.duoc.gaselvolcan.repository.CategoryRepository;
@@ -25,20 +28,20 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<ApiModels.ProductView> all(boolean criticalOnly) {
+    public List<ProductView> all(boolean criticalOnly) {
         return products.findAll().stream()
             .filter(product -> !criticalOnly || product.stock <= product.criticalStock)
-            .map(ApiModels.ProductView::from).toList();
+            .map(ProductView::from).toList();
     }
 
     @Transactional(readOnly = true)
-    public ApiModels.ProductView one(String id) {
-        return ApiModels.ProductView.from(products.findById(id)
+    public ProductView one(String id) {
+        return ProductView.from(products.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto inexistente")));
     }
 
     @Transactional
-    public ApiModels.ProductView create(ApiModels.ProductRequest request) {
+    public ProductView create(ProductRequest request) {
         String code = request.code().trim();
         if (products.existsByCodeIgnoreCase(code))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un producto con ese código");
@@ -46,14 +49,14 @@ public class ProductService {
             request.price(), 0, 0, "", "", false);
         fill(product, request);
         try {
-            return ApiModels.ProductView.from(products.saveAndFlush(product));
+            return ProductView.from(products.saveAndFlush(product));
         } catch (DataIntegrityViolationException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un producto con ese código");
         }
     }
 
     @Transactional
-    public ApiModels.ProductView update(String id, ApiModels.ProductRequest request) {
+    public ProductView update(String id, ProductRequest request) {
         Product product = products.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto inexistente"));
         String code = request.code().trim();
@@ -65,7 +68,7 @@ public class ProductService {
             });
         fill(product, request);
         try {
-            return ApiModels.ProductView.from(products.saveAndFlush(product));
+            return ProductView.from(products.saveAndFlush(product));
         } catch (DataIntegrityViolationException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un producto con ese código");
         }
@@ -83,9 +86,9 @@ public class ProductService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoría no válida"));
     }
 
-    private void fill(Product product, ApiModels.ProductRequest input) {
+    private void fill(Product product, ProductRequest input) {
         String image = input.image() == null ? "" : input.image().trim();
-        if (!image.isEmpty() && !image.matches(ApiModels.IMAGE_PATTERN))
+        if (!image.isEmpty() && !image.matches(IMAGE_PATTERN))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Imagen inválida: usa un nombre de archivo de public/assets/images");
         String description = input.description() == null ? "" : input.description().trim();
         if (input.name().trim().length() > 100 || description.length() > 500)

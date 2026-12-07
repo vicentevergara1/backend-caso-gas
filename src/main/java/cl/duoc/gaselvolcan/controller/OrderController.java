@@ -1,6 +1,8 @@
 package cl.duoc.gaselvolcan.controller;
 
-import cl.duoc.gaselvolcan.dto.ApiModels;
+import cl.duoc.gaselvolcan.dto.order.OrderRequest;
+import cl.duoc.gaselvolcan.dto.order.OrderStatusRequest;
+import cl.duoc.gaselvolcan.dto.order.OrderView;
 import cl.duoc.gaselvolcan.services.OrderService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -26,30 +28,30 @@ public class OrderController {
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Crea un pedido, calcula el total y descuenta stock")
     @ApiResponse(responseCode = "409", description = "Stock insuficiente")
-    public ApiModels.OrderView place(@Valid @RequestBody ApiModels.OrderRequest request,
-                                     @AuthenticationPrincipal Jwt jwt) {
+    public OrderView place(@Valid @RequestBody OrderRequest request,
+                           @AuthenticationPrincipal Jwt jwt) {
         return service.place(request, jwt.getSubject());
     }
 
     @GetMapping
     @Operation(summary = "Lista todos los pedidos (más recientes primero)")
-    public List<ApiModels.OrderView> all() { return service.all(); }
+    public List<OrderView> all() { return service.all(); }
 
     @GetMapping("/mine")
     @Operation(summary = "Lista los pedidos del usuario autenticado")
-    public List<ApiModels.OrderView> mine(@AuthenticationPrincipal Jwt jwt) {
+    public List<OrderView> mine(@AuthenticationPrincipal Jwt jwt) {
         return service.mine(jwt.getSubject());
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Obtiene el detalle de un pedido")
-    public ApiModels.OrderView one(@PathVariable Long id) { return service.one(id); }
+    public OrderView one(@PathVariable Long id) { return service.one(id); }
 
     @PatchMapping("/{id}/status")
     @Operation(summary = "Cambia el estado de un pedido")
     @ApiResponse(responseCode = "409", description = "Transición de estado no permitida")
-    public ApiModels.OrderView updateStatus(@PathVariable Long id,
-                                            @Valid @RequestBody ApiModels.OrderStatusRequest request) {
+    public OrderView updateStatus(@PathVariable Long id,
+                                  @Valid @RequestBody OrderStatusRequest request) {
         return service.updateStatus(id, request.status());
     }
 }
