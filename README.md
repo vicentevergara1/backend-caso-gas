@@ -1,139 +1,113 @@
-# Gas El Volcán — API Spring Boot (Evaluación Parcial 3)
+# Gas El Volcán — Backend del Examen Final Transversal
 
-Backend Java 17+ / Spring Boot 3.2.4 para la tienda React. Incluye MySQL/JPA, REST CRUD, Swagger, JWT, roles, sesiones renovables y boletas con detalle.
+Proyecto académico **DSY1104 · Desarrollo Fullstack II · Duoc UC**.
 
-## Antes de iniciar
+Esta versión incluye **dos proyectos Spring Boot independientes**, organizados en un solo repositorio:
 
-1. Tener Java 17 o Java 21, Maven 3.9+ y MySQL iniciado. También puedes abrir `pom.xml` directamente en IntelliJ IDEA o NetBeans.
-2. Crear la base de datos (en MySQL Workbench o phpMyAdmin):
+| Carpeta | Función | Puerto |
+| --- | --- | --- |
+| Raíz: `pom.xml` + `src/` | Autenticación, productos, categorías, usuarios, pedidos | 8080 |
+| `despachos/` | Repartidores, asignación, GPS, estados y seguimiento | 8081 |
+| `despliegue/` | Plantillas de Caddy, MariaDB y diagnóstico EC2 | — |
 
-   ```sql
-   CREATE DATABASE IF NOT EXISTS gas_el_volcan CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-   ```
+El **frontend React** está en el repositorio [CASO-GAS](https://github.com/vicentevergara1/CASO-GAS).
 
-3. Configurar variables de entorno según `.env.example`. **El archivo `.env` no se importa automáticamente por Spring Boot**: define estas variables en la terminal o en la configuración Run del IDE. Es imprescindible `JWT_SECRET_BASE64`, un secreto nuevo y aleatorio de 32 bytes codificado en Base64. En Windows puedes ejecutar `powershell -File scripts/generar-secret.ps1` y copiar el resultado a `JWT_SECRET_BASE64` dentro de `.env`.
-4. Para crear el usuario administrativo en la primera ejecución, define `ADMIN_EMAIL` y `ADMIN_PASSWORD` (mínimo 8 caracteres). De igual forma `SELLER_EMAIL` y `SELLER_PASSWORD` para vendedor. No publiques esas claves ni las incluyas en capturas.
-5. Iniciar desde la raíz de este repositorio:
-
-   ```bash
-   mvn spring-boot:run
-   ```
-
-   En Windows también puedes ejecutar `Copy-Item .env.example .env` desde PowerShell, completar los datos del nuevo `.env` y ejecutar `powershell -File scripts/iniciar-backend.ps1`, que carga esas variables antes de iniciar Maven.
-
-6. Abrir Swagger: `http://localhost:8080/swagger-ui/index.html`. En Authorize usa el **access token** devuelto por `/api/v1/auth/login` (Bearer JWT). La documentación describe también las rutas públicas.
-
-## Roles
-
-| Rol | Acceso |
-| --- | --- |
-| ADMIN | CRUD de productos, visualización de órdenes y usuarios, tienda |
-| VENDEDOR | Lectura de catálogo, listados y detalles de órdenes; no puede modificar productos |
-| CLIENTE | Catálogo, compra simulada y consulta de sus pedidos |
-| Invitado | Consulta del catálogo, registro e inicio de sesión |
-
-Los permisos se comprueban en **Spring Security**, incluso si alguien intenta llamar a un endpoint directamente.
-
-## Autenticación y seguridad
-
-- `POST /api/v1/auth/register`: registro de clientes (no permite autoasignarse rol admin).
-- `POST /api/v1/auth/login`: verifica la contraseña con BCrypt y devuelve JWT de 15 minutos.
-- `POST /api/v1/auth/refresh`: renueva la sesión (7 días) con cookie HttpOnly y rota el token de refresco almacenado como hash SHA-256.
-- `POST /api/v1/auth/logout`: invalida el token de renovación y expira la cookie.
-- `GET /api/v1/auth/me`: consulta los datos del usuario autenticado.
-
-Para desarrollo local con Vite en `http://localhost:5173`, usa `FRONTEND_ORIGIN=http://localhost:5173`, `COOKIE_SAME_SITE=Lax` y `COOKIE_SECURE=false`. En una implementación HTTPS con frontend/backend en sitios distintos, configura el origen exacto, `COOKIE_SAME_SITE=None`, `COOKIE_SECURE=true` y HTTPS **antes de publicar**. No uses orígenes `*` con credenciales.
-
-**No hay pasarela de pago.** `POST /api/v1/orders` registra una boleta `PENDIENTE`, usa precios obtenidos de la base de datos y descuenta stock de forma transaccional. No recibe ni guarda datos reales de tarjeta.
-
-## Estructura
-
-El proyecto se organiza en paquetes, como en NetBeans o IntelliJ:
+## Arquitectura que puedes mostrar en la defensa
 
 ```text
-src/main/java/cl/duoc/gaselvolcan/
-├── GasElVolcanApplication.java
-├── config/
-│   ├── InitialData.java
-│   ├── OpenApiConfig.java
-│   └── SecurityConfig.java
-├── controller/
-│   ├── AdminController.java
-│   ├── AuthController.java
-│   ├── CategoryController.java
-│   ├── OrderController.java
-│   └── ProductController.java
-├── dto/
-│   └── ApiModels.java
-├── exception/
-│   └── ApiErrors.java
-├── model/
-│   ├── Category.java
-│   ├── OrderEntity.java
-│   ├── OrderLine.java
-│   ├── Product.java
-│   ├── RefreshSession.java
-│   └── UserAccount.java
-├── repository/
-│   ├── CategoryRepository.java
-│   ├── OrderRepository.java
-│   ├── ProductRepository.java
-│   ├── RefreshSessionRepository.java
-│   └── UserRepository.java
-└── services/
-    ├── AuthenticationService.java
-    ├── OrderService.java
-    └── ProductService.java
+React / GitHub Pages
+   | HTTPS + JSON + JWT
+   v
+Caddy (en EC2:443)
+   |-- /api/*                  → Spring Boot principal (:8080)
+   |-- /dispatch/api/*         → Spring Boot despachos (:8081)
+                                      | peticiones REST internas
+                                      v
+                             Spring Boot principal (:8080)
+
+Spring Boot principal:  Controller → Service → Repository/JPA → MariaDB gas_el_volcan
+Spring Boot despachos: Controller → Service → Repository/JPA → MariaDB gas_despachos
 ```
 
-- `model`: entidades JPA relacionadas con las tablas MySQL.
-- `repository`: interfaces JPA para consultar y guardar datos.
-- `services`: lógica de negocio, autenticación y compras.
-- `controller`: endpoints REST que utiliza React.
-- `dto`: datos de entrada y salida de la API, con validaciones.
-- `exception`: respuestas consistentes ante errores de la API.
-- `config`: configuración de JWT, CORS, Swagger y datos iniciales. `InitialData` crea las cuatro categorías y los 14 productos de ejemplo si la base está vacía.
+Cada proyecto tiene su propio `pom.xml`, clase `Application`, controladores, configuración de seguridad, modelos y base de datos. Son **dos aplicaciones separadas**, no dos Controllers dentro de la misma aplicación.
 
-`GasElVolcanApplication` permanece en `cl.duoc.gaselvolcan` para que Spring Boot descubra los componentes de todos los subpaquetes. Los nombres de los endpoints y los datos que recibe React no cambiaron.
+## Responsabilidades
 
-## Pruebas
+- `controller/`: recibe las rutas y los métodos HTTP.
+- `services/`: valida operaciones y ejecuta la lógica de negocio.
+- `repository/`: consultas y persistencia mediante Spring Data JPA.
+- `model/`: entidades relacionadas con tablas de base de datos.
+- `dto/`: datos que entran o salen de la API y sus validaciones.
+- `config/SecurityConfig.java`: JWT, roles, CORS y accesos permitidos.
+- `config/OpenApiConfig.java`: documentación Swagger.
+- `despachos/src/main/java/.../dispatch/`: estados de entregas, coordenadas y comunicación entre servicios.
 
-```bash
-mvn test
+## Seguridad y endpoints
+
+| Acción | Ruta principal | Acceso |
+| --- | --- | --- |
+| Registrar cliente | `POST /api/v1/auth/register` | Sin JWT |
+| Iniciar sesión | `POST /api/v1/auth/login` | Sin JWT |
+| Renovar sesión | `POST /api/v1/auth/refresh` | Cookie de renovación |
+| Cerrar sesión | `POST /api/v1/auth/logout` | Cookie de renovación |
+| Perfil | `GET /api/v1/auth/me` | JWT válido |
+| Productos | `GET /api/v1/products` | JWT por defecto |
+| CRUD de productos | `POST/PUT/DELETE /api/v1/products` | ADMIN |
+| Categorías | `GET /api/v1/categories` | JWT por defecto |
+| Crear pedido | `POST /api/v1/orders` | CLIENTE o ADMIN |
+| Mis pedidos | `GET /api/v1/orders/mine` | CLIENTE o ADMIN |
+| Administración de usuarios | `/api/v1/admin/users` | ADMIN |
+| Asignar despacho | `POST /dispatch/api/v1/deliveries/assign` | OPERADORA o ADMIN |
+| Mis repartos | `GET /dispatch/api/v1/deliveries/mine` | REPARTIDOR o ADMIN |
+| GPS de reparto | `PATCH /dispatch/api/v1/deliveries/{id}/location` | REPARTIDOR asignado |
+| Actualizar estado | `PATCH /dispatch/api/v1/deliveries/{id}/status` | REPARTIDOR asignado, OPERADORA o ADMIN |
+| Seguimiento | `GET /dispatch/api/v1/deliveries/order/{orderId}` | Usuario autorizado |
+
+Los roles usados en esta implementación son `ADMIN`, `OPERADORA`, `REPARTIDOR`, `CLIENTE` y `VENDEDOR`; el código de seguridad usa sus autoridades `ROLE_...`.
+
+Los JWT de acceso expiran tras 15 minutos. El token de renovación se entrega en una cookie `HttpOnly`, rota en cada renovación y tiene una duración máxima de 7 días. Las contraseñas se almacenan mediante BCrypt. **No hay pasarela de pago real**: se registra un pedido y el pago contra entrega se confirma en el flujo de despacho.
+
+## Cómo probar en Windows
+
+Requisitos: Java 17 o 21, Maven 3.9+, y dos terminales cuando se ejecuten ambos proyectos.
+
+Desde la raíz del repositorio, en PowerShell:
+
+```powershell
+mvn -f pom.xml test
+mvn -f despachos/pom.xml test
+mvn -f pom.xml package
+mvn -f despachos/pom.xml package
 ```
 
-Incluye pruebas con MockMvc/H2 para catálogo público, denegación anónima y prohibición de acceso de Cliente al CRUD administrativo. Se recomienda complementar con pruebas manuales end-to-end y evidencias de Swagger antes de la entrega.
+Las pruebas usan **H2**, una base en memoria que no modifica la base real de EC2. GitHub Actions ejecuta pruebas Maven separadas para ambos proyectos. Las pruebas de despachos incluyen autorizaciones, reglas de estado, GPS y comunicación HTTP simulada con el backend principal. Superar estas pruebas no sustituye las pruebas de integración con AWS.
 
-## Errores comunes
+Para ejecutar los servicios de manera local hace falta configurar variables de entorno reales, como `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET_BASE64`, `FRONTEND_ORIGIN`, `DISPATCH_DB_URL`, `MAIN_API_BASE` y `DISPATCH_INTERNAL_TOKEN`. Revisar las plantillas `despliegue/backend.env.example` y `despliegue/dispatch.env.example`.
 
-- `JWT_SECRET_BASE64`: generar un secreto real de 32 bytes y cargar la variable antes de iniciar.
-- `Communications link failure`: revisar MySQL, DB_URL, DB_USER y DB_PASSWORD.
-- `401`: iniciar sesión o renovar token.
-- `403`: usuario autenticado, pero rol insuficiente.
-- CORS/cookies: comprobar el origen exacto, HTTP/HTTPS y `COOKIE_SAME_SITE`.
+**Nunca subas contraseñas, archivos de entorno reales o el secreto JWT a GitHub.** Ambos servicios deben compartir el mismo `JWT_SECRET_BASE64` para que despachos valide los tokens emitidos por el principal.
 
-## Crear un repositorio independiente en GitHub
+## Swagger para la defensa
 
-Este ZIP contiene **solo el backend**. `pom.xml`, `src/`, `.gitignore` y `README.md` están en la raíz, por lo que no debes subirlo dentro de una carpeta `backend/` del repositorio de React.
+- Backend principal: `http://localhost:8080/swagger-ui/index.html`
+- Despachos: `http://localhost:8081/swagger-ui/index.html`
 
-1. En GitHub, crea un repositorio vacío llamado, por ejemplo, `CASO-GAS-BACKEND` en tu cuenta `vicentevergara1`. No selecciones README ni `.gitignore` en GitHub, porque este proyecto ya los incluye.
-2. Abre una terminal desde la carpeta descomprimida `gas-el-volcan-backend` y ejecuta:
+Por seguridad, Swagger no es público por defecto (`APP_PUBLIC_DOCS=false`). Para visualizarlo **solo durante una demostración local**, puedes iniciar la aplicación con `APP_PUBLIC_DOCS=true`; esto habilita la interfaz Swagger sin exponer claves. No actives esa opción permanentemente en EC2 pública. Los endpoints protegidos siguen necesitando JWT en el botón **Authorize** de Swagger.
 
-   ```bash
-   git init
-   git add .
-   git commit -m "Backend Spring Boot Gas El Volcan EP3"
-   git branch -M main
-   git remote add origin https://github.com/vicentevergara1/CASO-GAS-BACKEND.git
-   git push -u origin main
-   ```
+## AWS EC2
 
-3. Comprueba que en GitHub aparezca `pom.xml` directamente en el primer nivel y no aparezca `.env` ni `target/`.
-4. El archivo `.github/workflows/backend-ci.yml` ejecuta pruebas del backend en cada push a `main`. La ejecución real debe revisarse en la pestaña Actions; no confundas tener el workflow con haber aprobado los tests.
-5. Usa el enlace público de este repositorio como **enlace del backend** en la entrega. Tu repositorio React sigue siendo independiente.
+Las configuraciones de despliegue están en [despliegue/](despliegue/). Las rutas de Caddy usan `100.48.150.111.nip.io` como host de ejemplo.
 
-Si lo subes a un servicio de hosting, define allí las variables de entorno y configura `FRONTEND_ORIGIN` con el origen exacto de tu web. GitHub Pages aloja el frontend, pero no ejecuta una aplicación Java Spring Boot.
+**Un `git push` no instala un nuevo JAR en EC2.** Antes de reemplazar el servicio actual, respalda MariaDB, los JAR, el Caddyfile y los archivos de entorno. No ejecutes un nuevo MySQL/Docker sobre la base que ya está operativa sin un plan de migración.
 
-## Diagnóstico de publicación (noviembre 2026)
+## Diferencias entre las fuentes del examen
 
-El fallo original de GitHub Pages se relaciona con una URL de API anterior compilada en Vite, no con un error demostrado de Spring Boot. Se añadieron pruebas automáticas de categorías y CORS, sin modificar la lógica productiva. Consulta `docs/DIAGNOSTICO_EC2_HTTPS.md` antes de actualizar un servicio en EC2. El backend requiere redeploy explícito para usar un nuevo JAR; un push a GitHub no actualiza por sí solo el proceso Java instalado en AWS.
+El Anexo 1 general incorpora validaciones y roles de ejemplo para la tienda, pero el caso específico **Gas El Volcán — Forma C** incluye roles de repartidor y operadora, acceso protegido y seguimiento. Algunas validaciones históricas no están alineadas entre sí: precio desde 0 o con decimales frente al precio entero positivo de la implementación, campos opcionales y reglas de correo/contraseña. No es correcto declarar esos apartados cumplidos sin resolver la contradicción con el profesor; cambiar tipos de datos de la base sin migración puede romper pedidos existentes.
+
+## Pendientes de validar
+
+- Dos servicios levantados de verdad en EC2 y conectados a MariaDB.
+- Endpoints de Swagger, JWT, CORS y persistencia de cookie desde el navegador publicado.
+- Flujo completo con usuarios reales: crear pedido, asignar, mover repartidor, entregar y verificar estado.
+- Evidencias de la rúbrica: capturas reales y documentación con resultados verificados.
+
+La compilación Maven confirma la validez del código probado, **no** que esas tareas de producción ya estén completas.
