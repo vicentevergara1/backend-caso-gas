@@ -17,7 +17,7 @@ siendo `docs/api-contract.md` del repositorio del frontend
 | [Fase 2](fase-02-autenticacion-y-errores.md) | Autenticación y roles | B-01, B-02, B-05, B-16 a B-22 |
 | [Fase 3](fase-03-checkout-y-stock.md) | Checkout y stock | B-06, B-10, B-18, B-23 |
 | [Fase 4](fase-04-admin-productos-y-usuarios.md) | Admin de productos y usuarios | B-03, B-04, B-06 a B-09 |
-| [Fase 5](fase-05-contacto.md) | Contacto | B-11 |
+| [Fase 5](fase-05-contacto.md) | Contacto | B-11, formulario y bandeja admin |
 | [Fase 6](fase-06-migraciones-pruebas-y-documentacion.md) | Cierre | B-12, B-13, B-14 |
 | [Posterior](posterior-endurecimiento.md) | Despliegue seguro | B-15, B-21, B-22 |
 | [Plan de corrección](plan-correccion-backend.md) | Correcciones | C-01 a C-28 y estado de la rama |
@@ -36,7 +36,8 @@ siendo `docs/api-contract.md` del repositorio del frontend
   deliberada de B-09 aunque el contrato v2 las permitía como opción.
 - **Paginación:** el contrato v2 define listados como arreglos sin envoltorio y
   sin paginación. B-23 se limita a eliminar el N+1 de pedidos; la paginación
-  queda para una futura versión del contrato.
+  queda para una futura versión del contrato. La bandeja administrativa de
+  contacto es una excepción nueva y usa `Page` de Spring.
 - **Estados de pedido:** `PENDIENTE → EN_PREPARACION → ENVIADO → ENTREGADO`;
   `CANCELADO` se permite desde `PENDIENTE` y `EN_PREPARACION`. Repetir el mismo
   estado es idempotente. Cancelar repone el stock descontado.
@@ -59,6 +60,6 @@ mvn -B spotbugs:check       # análisis estático
 mvn -B verify               # empaquetado y pruebas
 ```
 
-Resultado local al cierre: **60 pruebas, 0 fallos** (59 H2 + 1 MySQL real),
+Resultado local al cierre: **64 pruebas, 0 fallos** (63 H2 + 1 MySQL real),
 SpotBugs sin hallazgos y Flyway validado sobre MySQL 8.4 tanto en base vacía
 como en una base con el esquema anterior.

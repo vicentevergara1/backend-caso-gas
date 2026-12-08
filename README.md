@@ -93,7 +93,7 @@ entregas ni producción. Los tests H2 usan `create-drop` y desactivan Flyway.
 
 | Rol | Acceso |
 | --- | --- |
-| ADMIN | CRUD de productos, CRUD de usuarios, cambio de estado de pedidos, listados y tienda |
+| ADMIN | CRUD de productos, CRUD de usuarios, lectura de mensajes de contacto, cambio de estado de pedidos, listados y tienda |
 | VENDEDOR | Lectura de catálogo, listados y detalles de pedidos; cambio de estado; no puede modificar productos ni usuarios |
 | CLIENTE | Catálogo, compra simulada, consulta de sus pedidos y perfil propio |
 | Invitado | Consulta del catálogo, registro, login y formulario de contacto |
@@ -193,6 +193,11 @@ usuario con pedidos asociados (`409`).
 `email` (máx. 100, dominios permitidos) y `comment` (máx. 500). Responde `201`
 con `{ id, createdAt, status: "NUEVO" }`. No existe listado público.
 
+`GET /api/v1/admin/contact?page=0&size=20` requiere `ADMIN` y devuelve una página
+de mensajes ordenados por fecha descendente, con `name`, `email`, `comment`,
+`createdAt` y `status`. Es una bandeja de solo lectura: no hay endpoint para
+responder, editar ni eliminar mensajes.
+
 ## Estructura
 
 ```text
@@ -205,6 +210,7 @@ src/main/java/cl/duoc/gaselvolcan/
 │   ├── SecurityConfig.java
 │   └── StartupChecks.java
 ├── controller/
+│   ├── AdminContactController.java
 │   ├── AdminController.java
 │   ├── AuthController.java
 │   ├── CategoryController.java
@@ -220,6 +226,7 @@ src/main/java/cl/duoc/gaselvolcan/
 │   │   ├── ErrorResponse.java
 │   │   └── ValidationPatterns.java
 │   ├── contact/
+│   │   ├── AdminContactView.java
 │   │   ├── ContactRequest.java
 │   │   └── ContactView.java
 │   ├── order/
@@ -303,7 +310,7 @@ mvn spotbugs:check
 mvn verify
 ```
 
-Estado local: **60 pruebas, 0 fallos** (59 H2 + 1 MySQL), SpotBugs sin
+Estado local: **64 pruebas, 0 fallos** (63 H2 + 1 MySQL), SpotBugs sin
 hallazgos. En CI también se ejecuta OWASP dependency-check; requiere
 `NVD_API_KEY` para descargar la base de vulnerabilidades.
 
