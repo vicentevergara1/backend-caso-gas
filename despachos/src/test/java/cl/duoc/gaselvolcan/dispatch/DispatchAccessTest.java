@@ -58,4 +58,14 @@ class DispatchAccessTest {
         http.perform(get("/api/v1/deliveries/order/42"))
             .andExpect(status().isUnauthorized());
     }
+    @Test
+    void gitHubPagesCanPreflightAuthenticatedPatch() throws Exception {
+        String origin = "http://localhost:5173";
+        http.perform(options("/api/v1/deliveries/42/location")
+                .header("Origin", origin)
+                .header("Access-Control-Request-Method", "PATCH")
+                .header("Access-Control-Request-Headers", "authorization,content-type"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Access-Control-Allow-Origin", origin));
+    }
 }

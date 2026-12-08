@@ -24,7 +24,7 @@ public class OrderController {
     @PatchMapping("/{id}/status")
     public ApiModels.OrderView changeStatus(@PathVariable Long id,
         @Valid @RequestBody ApiModels.OrderStatusRequest request,
-        @RequestHeader("X-Dispatch-Service-Key") String serviceKey,
+        @RequestHeader(name = "X-Dispatch-Service-Key", defaultValue = "") String serviceKey,
         @AuthenticationPrincipal Jwt jwt) {
         return service.updateStatus(id, request.status(), serviceKey, jwt.getSubject());
     }
@@ -32,5 +32,9 @@ public class OrderController {
     @GetMapping("/mine") public List<ApiModels.OrderView> mine(@AuthenticationPrincipal Jwt jwt) {
         return service.mine(jwt.getSubject());
     }
-    @GetMapping("/{id}") public ApiModels.OrderView one(@PathVariable Long id) { return service.one(id); }
+    @GetMapping("/{id}")
+    public ApiModels.OrderView one(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        boolean customer = jwt.getClaimAsStringList("roles").contains("ROLE_CLIENTE");
+        return service.one(id, customer ? jwt.getSubject() : null);
+    }
 }

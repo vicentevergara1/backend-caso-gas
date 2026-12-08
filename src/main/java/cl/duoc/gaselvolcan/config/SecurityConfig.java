@@ -96,11 +96,15 @@ public class SecurityConfig {
                     "/api/v1/products", "/api/v1/products/**", "/api/v1/categories").permitAll();
                 else auth.requestMatchers(HttpMethod.GET,
                     "/api/v1/products", "/api/v1/products/**", "/api/v1/categories").authenticated();
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/categories/*").authenticated();
+                auth.requestMatchers("/api/v1/categories", "/api/v1/categories/**").hasRole("ADMIN");
                 auth.requestMatchers("/api/v1/staff/drivers").hasAnyRole("ADMIN", "OPERADORA");
                 auth.requestMatchers(HttpMethod.PATCH, "/api/v1/orders/*/status")
                     .hasAnyRole("ADMIN", "OPERADORA", "REPARTIDOR");
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/orders/mine").hasAnyRole("CLIENTE", "ADMIN");
-                auth.requestMatchers(HttpMethod.GET, "/api/v1/orders/**", "/api/v1/orders")
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/orders/*")
+                    .hasAnyRole("ADMIN", "VENDEDOR", "OPERADORA", "CLIENTE");
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/orders")
                     .hasAnyRole("ADMIN", "VENDEDOR", "OPERADORA");
                 auth.requestMatchers(HttpMethod.POST, "/api/v1/orders").hasAnyRole("ADMIN", "CLIENTE");
                 auth.requestMatchers(HttpMethod.POST, "/api/v1/products", "/api/v1/products/**").hasRole("ADMIN");

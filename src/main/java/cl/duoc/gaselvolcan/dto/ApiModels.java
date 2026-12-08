@@ -12,7 +12,7 @@ import java.util.List;
 public final class ApiModels {
     private ApiModels() {}
 
-    public record RegisterRequest(@NotBlank String name, @Email @NotBlank String email,
+    public record RegisterRequest(@NotBlank @Size(min = 2, max = 50) String name, @Email @NotBlank @Size(max = 100) String email,
                                   @NotBlank @Size(min = 8, max = 72) String password) {}
     public record LoginRequest(@Email @NotBlank String email, @NotBlank String password) {}
     public record UserView(Long id, String name, String email, String role, boolean enabled) {
@@ -27,6 +27,8 @@ public final class ApiModels {
         @Size(min = 8) String password, String role, Boolean enabled) {}
     public record OrderStatusRequest(@NotBlank String status) {}
     public record AuthResponse(String accessToken, UserView user) {}
+    public record CategoryRequest(@NotBlank @Size(max = 80) String name,
+        @NotBlank @Size(max = 80) @Pattern(regexp = "[a-z0-9]+(?:-[a-z0-9]+)*") String slug) {}
     public record CategoryView(Long id, String name, String slug) {}
     public record ProductRequest(@NotBlank String name, @NotBlank String category,
                                  @NotNull @Min(1) Integer price, @NotBlank String image,
@@ -41,11 +43,12 @@ public final class ApiModels {
         }
     }
     public record CartLine(@NotBlank String id, @NotNull @Min(1) @Max(50) Integer qty) {}
-    public record OrderRequest(@NotEmpty List<@Valid CartLine> items,
-                               @NotBlank String name, @NotBlank String phone,
-                               @Email @NotBlank String email, @NotBlank String address,
-                               @NotBlank String commune,
-                               @NotBlank @Pattern(regexp = "card|transfer|cash") String paymentMethod) {}
+    public record OrderRequest(@NotEmpty @Size(max = 50) List<@NotNull @Valid CartLine> items,
+                               @NotBlank @Size(max = 100) String name, @NotBlank @Size(max = 18) String phone,
+                               @Email @NotBlank @Size(max = 100) String email,
+                               @NotBlank @Size(max = 255) String address,
+                               @NotBlank @Size(max = 100) String commune,
+                               @NotBlank @Pattern(regexp = "cash") String paymentMethod) {}
     public record OrderLineView(String productId, String productName, int unitPrice, int quantity) {}
     public record OrderView(Long id, String customerName, String email, String address,
                             String commune, String phone, String paymentMethod, String status,

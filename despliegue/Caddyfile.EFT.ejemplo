@@ -1,12 +1,26 @@
 100.48.150.111.nip.io {
     encode gzip
 
-    # /dispatch/api/v1/... se dirige al servicio de despachos en el puerto 8081
+    @interno {
+        method PATCH
+        path /api/v1/orders/*/status
+    }
+    handle @interno {
+        header Content-Type application/json
+        respond `{"error":"Ruta interna"}` 404
+    }
+
     handle_path /dispatch/* {
         reverse_proxy 127.0.0.1:8081
     }
 
-    handle {
+    @principal path /api/* /v3/api-docs /v3/api-docs/* /swagger-ui.html /swagger-ui/*
+    handle @principal {
         reverse_proxy 127.0.0.1:8080
+    }
+
+    handle {
+        header Content-Type application/json
+        respond `{"error":"Ruta inexistente"}` 404
     }
 }

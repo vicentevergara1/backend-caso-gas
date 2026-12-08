@@ -53,7 +53,9 @@ Cada proyecto tiene su propio `pom.xml`, clase `Application`, controladores, con
 | Perfil | `GET /api/v1/auth/me` | JWT válido |
 | Productos | `GET /api/v1/products` | JWT por defecto |
 | CRUD de productos | `POST/PUT/DELETE /api/v1/products` | ADMIN |
-| Categorías | `GET /api/v1/categories` | JWT por defecto |
+| Categorías | `GET /api/v1/categories[/{id}]` | JWT por defecto |
+| Escritura de categorías | `POST /api/v1/categories`, `PUT/DELETE /api/v1/categories/{id}` | ADMIN |
+| Detalle de pedido | `GET /api/v1/orders/{id}` | ADMIN, OPERADORA, VENDEDOR o CLIENTE propietario |
 | Crear pedido | `POST /api/v1/orders` | CLIENTE o ADMIN |
 | Mis pedidos | `GET /api/v1/orders/mine` | CLIENTE o ADMIN |
 | Administración de usuarios | `/api/v1/admin/users` | ADMIN |
@@ -65,7 +67,7 @@ Cada proyecto tiene su propio `pom.xml`, clase `Application`, controladores, con
 
 Los roles usados en esta implementación son `ADMIN`, `OPERADORA`, `REPARTIDOR`, `CLIENTE` y `VENDEDOR`; el código de seguridad usa sus autoridades `ROLE_...`.
 
-Los JWT de acceso expiran tras 15 minutos. El token de renovación se entrega en una cookie `HttpOnly`, rota en cada renovación y tiene una duración máxima de 7 días. Las contraseñas se almacenan mediante BCrypt. **No hay pasarela de pago real**: se registra un pedido y el pago contra entrega se confirma en el flujo de despacho.
+Los JWT de acceso expiran tras 15 minutos. El token de renovación se entrega en una cookie `HttpOnly` (particionada en configuración HTTPS entre sitios), rota en cada renovación y tiene una duración máxima de 7 días. Las contraseñas se almacenan mediante BCrypt. **No hay pasarela de pago real**: se registra un pedido y el pago contra entrega se confirma en el flujo de despacho.
 
 ## Cómo probar en Windows
 

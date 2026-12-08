@@ -18,6 +18,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -60,7 +61,7 @@ public class AuthenticationService {
     public Tokens login(ApiModels.LoginRequest request) {
         try {
             manager.authenticate(new UsernamePasswordAuthenticationToken(request.email().trim(), request.password()));
-        } catch (BadCredentialsException exception) {
+        } catch (BadCredentialsException | DisabledException exception) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciales incorrectas");
         }
         UserAccount user = users.findByEmailIgnoreCase(request.email().trim())

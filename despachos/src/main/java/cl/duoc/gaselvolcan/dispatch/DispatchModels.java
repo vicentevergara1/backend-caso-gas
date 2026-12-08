@@ -15,10 +15,17 @@ public final class DispatchModels {
              String status, int total, Double deliveryLatitude, Double deliveryLongitude,
              Double driverLatitude, Double driverLongitude, Instant locationUpdatedAt,
              Instant deliveredAt, Instant paymentRegisteredAt, String paymentMethod, Instant updatedAt) {
-        public static DeliveryView of(DeliveryEntity d) { return new DeliveryView(d.id, d.orderId,
-            d.driverEmail, d.address, d.status, d.total, d.deliveryLatitude,
-            d.deliveryLongitude, d.driverLatitude, d.driverLongitude,
-            d.locationUpdatedAt, d.deliveredAt, d.paymentRegisteredAt, d.paymentMethod, d.updatedAt); }
+        public static DeliveryView of(DeliveryEntity delivery) {
+            return view(delivery, delivery.driverEmail);
+        }
+        public static DeliveryView forCustomer(DeliveryEntity delivery) {
+            return view(delivery, null);
+        }
+        private static DeliveryView view(DeliveryEntity d, String driverEmail) {
+            return new DeliveryView(d.id, d.orderId, driverEmail, d.address, d.status, d.total, d.deliveryLatitude,
+                d.deliveryLongitude, d.driverLatitude, d.driverLongitude,
+                d.locationUpdatedAt, d.deliveredAt, d.paymentRegisteredAt, d.paymentMethod, d.updatedAt);
+        }
     }
     public record OrderInfo(Long id, String email, String address, String commune, int total, String paymentMethod) {}
     public record UserInfo(Long id, String email, String role, boolean enabled) {}

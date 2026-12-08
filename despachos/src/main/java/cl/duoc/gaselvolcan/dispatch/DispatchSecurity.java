@@ -64,7 +64,7 @@ public class DispatchSecurity {
             .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
             .build();
     }
-    @Bean CorsConfigurationSource cors(@Value("${app.cors-origin}") String allowed) {
+    @Bean CorsConfigurationSource corsConfigurationSource(@Value("${app.cors-origin}") String allowed) {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(List.of(allowed.split(",")));
         cors.setAllowedMethods(List.of("GET", "POST", "PATCH", "OPTIONS"));
