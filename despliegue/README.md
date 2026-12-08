@@ -2,6 +2,8 @@
 
 El backend principal escucha en `127.0.0.1:8080`, despachos en `127.0.0.1:8081` y Caddy recibe HTTPS. Los servicios usan esquemas MariaDB separados, `gas_el_volcan` y `gas_despachos`. Caddy elimina el prefijo `/dispatch` al reenviar al segundo servicio. La sincronización de estado usa el backend principal por loopback.
 
+En las rutas de despachos, Caddy fija `X-Forwarded-Prefix` a `/dispatch`. Spring usa ese prefijo y el origen HTTPS de Caddy para generar los enlaces de Swagger. Para la defensa, verifica `/swagger-ui.html` y `/dispatch/swagger-ui.html` en el entorno de ensayo con `APP_PUBLIC_DOCS=true`. El ejemplo de producción mantiene Swagger protegido.
+
 ## Diagnóstico y respaldo
 
 1. En la consola EC2 verifica el estado de la instancia, la asociación de la Elastic IP y el acceso SSH o Systems Manager. Conserva la IP y confirma los puertos 80 y 443. Restringe el acceso administrativo al canal autorizado.
