@@ -311,8 +311,9 @@ mvn verify
 ```
 
 Estado local: **64 pruebas, 0 fallos** (63 H2 + 1 MySQL), SpotBugs sin
-hallazgos. En CI también se ejecuta OWASP dependency-check; requiere
-`NVD_API_KEY` para descargar la base de vulnerabilidades.
+hallazgos. En CI, OWASP dependency-check se ejecuta solo si existe el secret
+`NVD_API_KEY`, necesario para descargar la base de vulnerabilidades. Sin ese
+secret el paso se omite y el job muestra un aviso.
 
 ## Errores comunes
 

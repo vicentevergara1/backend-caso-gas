@@ -63,7 +63,8 @@ producción sin respaldo y ventana de mantenimiento.
   cubren la inyección de dependencias de Spring y los campos públicos de las
   entidades JPA, que son convención del proyecto.
 - OWASP dependency-check configurado en `pom.xml` con `failBuildOnCVSS=7`; CI
-  lo ejecuta como paso separado.
+  lo ejecuta como paso separado cuando existe el secret `NVD_API_KEY`. Sin la
+  clave se omite con un aviso para no fallar por el rate limit de NVD.
 
 ### Resultados locales
 
