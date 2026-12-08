@@ -10,21 +10,21 @@ Estado: completada. Fecha: 2026-12-05.
 - B-16: errores de cliente (JSON malformado, path no numérico) devuelven `400`.
 - B-17: límites de longitud de nombre y apellidos.
 - B-19: `GET /auth/me` con usuario eliminado devuelve `401`.
-- B-20: carrera de registro por correo o RUN devuelve `409`.
+- B-20: carrera de registro por correo o RUN (cuando se envía) devuelve `409`.
 - B-21: límite de intentos fallidos de login.
 - B-22: purga y tope de sesiones refresh por usuario.
 
 ## Contrato aplicado
 
-- `POST /api/v1/auth/register` recibe `run`, `firstName`, `lastName`, `email`,
-  `password`, `birthDate` (opcional), `region`, `commune` y `address`
-  (opcionales). Devuelve `201` con `AuthResponse`.
+- `POST /api/v1/auth/register` recibe `run` (opcional), `firstName`, `lastName`
+  (opcional), `email`, `password`, `birthDate` (opcional), `region`, `commune`
+  y `address` (opcionales). Devuelve `201` con `AuthResponse`.
 - `POST /api/v1/auth/login` recibe `email` y `password`; devuelve `200` con
   `AuthResponse` y cookie `gas_refresh`.
 - `GET /api/v1/auth/me` devuelve `UserView` con el perfil completo.
 - Correos permitidos: `@duoc.cl`, `@profesor.duoc.cl` y `@gmail.com`.
 - Contraseñas: mínimo 4, máximo 10.
-- RUN: 7 a 9 dígitos, sin puntos ni guion. Único.
+- RUN: opcional, 7 a 9 dígitos, sin puntos ni guion. Único cuando se envía.
 - `birthDate` no puede ser futura.
 
 ## Errores y seguridad
@@ -70,7 +70,7 @@ Estado: completada. Fecha: 2026-12-05.
   duplicados de correo/RUN y perfil sin campo `name`.
 - `AuthenticationServiceTest`: carrera de registro con
   `DataIntegrityViolationException`.
-- `ApiIntegrationTest`: dominios, contraseña, RUN y errores uniformes.
+- `ApiIntegrationTest`: dominios, contraseña, RUN opcional/validación y errores uniformes.
 - `ErrorHandlingIntegrationTest`: JSON malformado, path inválido y nombre
   sobredimensionado.
 

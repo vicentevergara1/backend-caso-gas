@@ -35,8 +35,8 @@ Valores admitidos: `PENDIENTE`, `EN_PREPARACION`, `ENVIADO`, `ENTREGADO`,
 - Una transición inválida responde `409` con un mensaje que indica el par de
   estados.
 - Un cliente autenticado no puede cambiar estados (`403`).
-- Cancelar un pedido no restaura stock en esta versión; se documenta como regla
-  pendiente si el negocio lo requiere.
+- Cancelar un pedido repone el stock descontado, una sola vez, con bloqueo
+  de las líneas del pedido y de los productos.
 
 ## Validaciones de `OrderRequest`
 

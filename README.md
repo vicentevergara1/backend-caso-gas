@@ -51,10 +51,11 @@ Flyway es la fuente de verdad del esquema:
 - `V1__baseline.sql`: esquema anterior a los cambios del contrato v2.
 - `V2__perfil_precio_codigo_contacto.sql`: perfil de usuario, código y stock
   crítico, dinero decimal, estados de pedido y contacto.
+- `V3__run_opcional.sql`: permite que el RUN quede NULL; el índice único se conserva.
 
 Al arrancar, Flyway aplica las migraciones pendientes y Hibernate valida el
 esquema (`spring.jpa.hibernate.ddl-auto=validate`). En una base existente sin
-historial de Flyway se crea un baseline en la versión 1 y se aplica V2. Para
+historial de Flyway se crea un baseline en la versión 1 y se aplican V2 y V3. Para
 desarrollo local puedes forzar `DB_DDL_AUTO=update`, pero no se recomienda para
 entregas ni producción. Los tests H2 usan `create-drop` y desactivan Flyway.
 
@@ -72,9 +73,10 @@ llamar a un endpoint directamente.
 
 ## Autenticación y seguridad
 
-- `POST /api/v1/auth/register`: registra un cliente con `run`, `firstName`,
-  `lastName`, `email`, `password`, `birthDate` (opcional), `region`, `commune`
-  y `address` (opcionales). Devuelve `201` y abre sesión.
+- `POST /api/v1/auth/register`: registra un cliente con `run` (opcional),
+  `firstName`, `lastName` (opcional), `email`, `password`, `birthDate`
+  (opcional), `region`, `commune` y `address` (opcionales). Devuelve `201` y
+  abre sesión.
 - `POST /api/v1/auth/login`: verifica la contraseña con BCrypt y devuelve JWT de
   15 minutos. Después de 5 fallos por correo+IP en 15 minutos responde `429`.
 - `POST /api/v1/auth/refresh`: renueva la sesión (7 días) con cookie HttpOnly y
@@ -84,8 +86,8 @@ llamar a un endpoint directamente.
 - `GET /api/v1/auth/me`: consulta el perfil del usuario autenticado. Un token de
   un usuario eliminado responde `401`.
 - Validaciones: correo de máximo 100 caracteres con dominio `@duoc.cl`,
-  `@profesor.duoc.cl` o `@gmail.com`; contraseña de 4 a 10 caracteres; RUN de 7
-  a 9 dígitos, sin puntos ni guion, único.
+  `@profesor.duoc.cl` o `@gmail.com`; contraseña de 4 a 10 caracteres; RUN
+  opcional de 7 a 9 dígitos, sin puntos ni guion, único cuando se envía.
 - `refresh` y `logout` validan el `Origin` configurado en `FRONTEND_ORIGIN`.
 - Los errores `400`, `401`, `403`, `404`, `405`, `409`, `429` y `500` usan el
   cuerpo `{ "error": "..." }`.
@@ -94,7 +96,7 @@ Para desarrollo local con Vite en `http://localhost:5173`, usa
 `FRONTEND_ORIGIN=http://localhost:5173`, `COOKIE_SAME_SITE=Lax` y
 `COOKIE_SECURE=false`. En una implementación HTTPS con frontend/backend en
 sitios distintos, configura el origen exacto, `COOKIE_SAME_SITE=None`,
-`COOKIE_SECURE=true` y HTTPS **antes de publicar**. No uses orígenes `*` con
+`COOKIE_SECURE=true`, `SERVER_ADDRESS=127.0.0.1` y HTTPS **antes de publicar**. No uses orígenes `*` con
 credenciales.
 
 ### Modo estricto de producción
@@ -102,7 +104,8 @@ credenciales.
 Con `SPRING_PROFILES_ACTIVE=prod` se activa `application-prod.properties`:
 
 - Swagger requiere rol `ADMIN`.
-- `COOKIE_SECURE=true` y `COOKIE_SAME_SITE=Strict`.
+- `COOKIE_SECURE=true`; `COOKIE_SAME_SITE` vale `Strict` por defecto, pero para
+  GitHub Pages (sitio distinto) define `COOKIE_SAME_SITE=None`.
 - La aplicación falla al arrancar si `DB_PASSWORD` está vacío, si `DB_USER` es
   `root` o si `COOKIE_SECURE=false`.
 - `JWT_SECRET_BASE64` debe seguir siendo obligatorio y de al menos 32 bytes.
@@ -150,7 +153,7 @@ Requiere `ADMIN`:
 - `PUT /api/v1/admin/users/{id}`; si se omite `password`, se conserva la actual.
 - `DELETE /api/v1/admin/users/{id}`.
 
-Reglas: correo y RUN únicos (`409`), no se puede eliminar la propia cuenta, no
+Reglas: correo único y RUN único cuando se envía (`409`), no se puede eliminar la propia cuenta, no
 se puede eliminar ni degradar al último administrador y no se puede eliminar un
 usuario con pedidos asociados (`409`).
 
@@ -233,7 +236,8 @@ src/main/resources/
 ├── application-prod.properties
 └── db/migration/
     ├── V1__baseline.sql
-    └── V2__perfil_precio_codigo_contacto.sql
+    ├── V2__perfil_precio_codigo_contacto.sql
+    └── V3__run_opcional.sql
 ```
 
 - `model`: entidades JPA con campos públicos, convención del proyecto.
@@ -264,7 +268,7 @@ mvn spotbugs:check
 mvn verify
 ```
 
-Estado local: **54 pruebas, 0 fallos** (53 H2 + 1 MySQL), SpotBugs sin
+Estado local: **60 pruebas, 0 fallos** (59 H2 + 1 MySQL), SpotBugs sin
 hallazgos. En CI también se ejecuta OWASP dependency-check; requiere
 `NVD_API_KEY` para descargar la base de vulnerabilidades.
 

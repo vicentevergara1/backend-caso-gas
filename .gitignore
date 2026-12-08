@@ -8,3 +8,5 @@ target/
 .vscode/
 *.log
 AGENTS.md
+.playwright-mcp
+docs/plan-correccion-backend.md

@@ -55,7 +55,8 @@ DB_PASSWORD=<secreto>
 JWT_SECRET_BASE64=<32 bytes aleatorios en Base64>
 FRONTEND_ORIGIN=https://tu-dominio-frontend
 COOKIE_SECURE=true
-COOKIE_SAME_SITE=Strict
+COOKIE_SAME_SITE=None
+SERVER_ADDRESS=127.0.0.1
 NVD_API_KEY=<clave para dependency-check en CI>
 ```
 
@@ -76,8 +77,10 @@ No se deben subir estos valores al repositorio.
 - Se purgan las sesiones vencidas en cada emisión de tokens.
 - Tope de 10 sesiones activas por usuario; se eliminan las más antiguas.
 - Al eliminar un usuario se eliminan sus sesiones.
+- Cambiar contraseña, correo o rol elimina las sesiones refresh del usuario.
+  El access token anterior sigue válido hasta 15 minutos.
 - Limitación: el tope es por usuario, no por dispositivo; no hay revocación
-  global explícita más allá de cambiar la contraseña o eliminar al usuario.
+  global de access tokens.
 
 ## Política de contraseñas — deuda técnica
 

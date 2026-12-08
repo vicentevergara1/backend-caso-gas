@@ -20,12 +20,14 @@ siendo `docs/api-contract.md` del repositorio del frontend
 | [Fase 5](fase-05-contacto.md) | Contacto | B-11 |
 | [Fase 6](fase-06-migraciones-pruebas-y-documentacion.md) | Cierre | B-12, B-13, B-14 |
 | [Posterior](posterior-endurecimiento.md) | Despliegue seguro | B-15, B-21, B-22 |
+| [Plan de corrección](plan-correccion-backend.md) | Correcciones | C-01 a C-28 y estado de la rama |
+| [Despliegue](despliegue-backend.md) | Operación | Runbook MySQL Docker, systemd, Funnel y GitHub Pages |
 
 ## Decisiones transversales
 
 - **Dinero:** `BigDecimal` con `DECIMAL(12,2)` en entidades, DTOs y cálculos.
   El total del pedido siempre lo calcula el backend.
-- **Usuario:** `UserView` sigue el contrato v2 (`id`, `run`, `firstName`,
+- **Usuario:** `UserView` sigue el contrato v2 (`id`, `run` opcional, `firstName`,
   `lastName`, `email`, `birthDate`, `region`, `commune`, `address`, `role`).
   La entidad conserva `name` como campo derivado(`firstName + lastName`) para
   compatibilidad interna y de base de datos.
@@ -37,7 +39,7 @@ siendo `docs/api-contract.md` del repositorio del frontend
   queda para una futura versión del contrato.
 - **Estados de pedido:** `PENDIENTE → EN_PREPARACION → ENVIADO → ENTREGADO`;
   `CANCELADO` se permite desde `PENDIENTE` y `EN_PREPARACION`. Repetir el mismo
-  estado es idempotente. Cancelar no restaura stock en esta versión.
+  estado es idempotente. Cancelar repone el stock descontado.
 - **Migraciones:** Flyway es la única vía para crear o modificar el esquema en
   runtime (`ddl-auto=validate`). H2 usa `create-drop` en pruebas.
 - **Errores:** todos los errores usan `{ "error": "..." }`, incluidos `401`,
@@ -57,6 +59,6 @@ mvn -B spotbugs:check       # análisis estático
 mvn -B verify               # empaquetado y pruebas
 ```
 
-Resultado local al cierre: **54 pruebas, 0 fallos** (53 H2 + 1 MySQL real),
+Resultado local al cierre: **60 pruebas, 0 fallos** (59 H2 + 1 MySQL real),
 SpotBugs sin hallazgos y Flyway validado sobre MySQL 8.4 tanto en base vacía
 como en una base con el esquema anterior.
