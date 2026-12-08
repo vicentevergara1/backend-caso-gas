@@ -107,7 +107,15 @@ sudo install -d -o root -g root -m 0700 /var/backups/gas-el-volcan
 
 ## 4. Crear MySQL en Docker
 
-Crear `/opt/gas-el-volcan/deploy/mysql-compose.yml`:
+El compose está versionado en `deploy/mysql-compose.yml`. En el notebook:
+
+```bash
+sudo install -o root -g root -m 0640 \
+  deploy/mysql-compose.yml \
+  /opt/gas-el-volcan/deploy/mysql-compose.yml
+```
+
+Contenido de referencia (idéntico al archivo versionado):
 
 ```yaml
 services:
@@ -136,7 +144,13 @@ volumes:
   gas_mysql_data:
 ```
 
-Crear `/etc/gas-el-volcan/mysql.env` con `sudoedit`:
+Crear `/etc/gas-el-volcan/mysql.env` con `sudoedit`, usando
+`deploy/mysql.env.example` como plantilla:
+
+```bash
+sudo install -d -o root -g root -m 0750 /etc/gas-el-volcan
+sudoedit /etc/gas-el-volcan/mysql.env
+```
 
 ```dotenv
 MYSQL_PASSWORD=<contraseña-larga-y-aleatoria>
@@ -148,9 +162,14 @@ sudo chown root:root /etc/gas-el-volcan/mysql.env
 sudo chmod 0600 /etc/gas-el-volcan/mysql.env
 ```
 
-Levantar el contenedor:
+Validar y levantar el contenedor:
 
 ```bash
+sudo docker compose \
+  --env-file /etc/gas-el-volcan/mysql.env \
+  -f /opt/gas-el-volcan/deploy/mysql-compose.yml \
+  config --quiet
+
 sudo docker compose \
   --env-file /etc/gas-el-volcan/mysql.env \
   -f /opt/gas-el-volcan/deploy/mysql-compose.yml \
