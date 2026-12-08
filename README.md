@@ -51,9 +51,9 @@ Cada proyecto tiene su propio `pom.xml`, clase `Application`, controladores, con
 | Renovar sesión | `POST /api/v1/auth/refresh` | Cookie de renovación |
 | Cerrar sesión | `POST /api/v1/auth/logout` | Cookie de renovación |
 | Perfil | `GET /api/v1/auth/me` | JWT válido |
-| Productos | `GET /api/v1/products` | JWT por defecto |
+| Productos | `GET /api/v1/products` | ADMIN, CLIENTE, VENDEDOR por defecto |
 | CRUD de productos | `POST/PUT/DELETE /api/v1/products` | ADMIN |
-| Categorías | `GET /api/v1/categories[/{id}]` | JWT por defecto |
+| Categorías | `GET /api/v1/categories[/{id}]` | ADMIN, CLIENTE, VENDEDOR por defecto |
 | Escritura de categorías | `POST /api/v1/categories`, `PUT/DELETE /api/v1/categories/{id}` | ADMIN |
 | Detalle de pedido | `GET /api/v1/orders/{id}` | ADMIN, OPERADORA, VENDEDOR o CLIENTE propietario |
 | Crear pedido | `POST /api/v1/orders` | CLIENTE o ADMIN |
