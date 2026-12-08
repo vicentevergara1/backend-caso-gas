@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+  <!-- Spring inyecta colaboradores mutables por constructor; no se exponen. -->
+  <Match>
+    <Class name="~cl\.duoc\.gaselvolcan\.(controller|services|config)\..*"/>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+  </Match>
+  <!-- Convención del proyecto: entidades JPA con campos públicos y sin getters. -->
+  <Match>
+    <Class name="~cl\.duoc\.gaselvolcan\.model\..*"/>
+    <Bug pattern="PA_PUBLIC_PRIMITIVE_ATTRIBUTE,EI_EXPOSE_REP2"/>
+  </Match>
+</FindBugsFilter>

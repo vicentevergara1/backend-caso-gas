@@ -10,9 +10,10 @@ import jakarta.persistence.LockModeType;
 import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, String> {
-    boolean existsByCategoryId(Long categoryId);
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Product p where p.id = :id")
     Optional<Product> lockById(@Param("id") String id);
+
+    Optional<Product> findByCodeIgnoreCase(String code);
+    boolean existsByCodeIgnoreCase(String code);
 }

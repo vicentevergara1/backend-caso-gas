@@ -1,8 +1,0 @@
-.git
-.idea
-node_modules
-target
-**/target
-.env
-.env.*
-*.log

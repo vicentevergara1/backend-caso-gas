@@ -1,6 +1,5 @@
 target/
 .env
-.env.defensa
 .idea/
 *.iml
 .settings/
@@ -8,3 +7,6 @@ target/
 .project
 .vscode/
 *.log
+AGENTS.md
+.playwright-mcp
+docs/plan-correccion-backend.md
