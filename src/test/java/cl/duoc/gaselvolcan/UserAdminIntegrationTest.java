@@ -158,7 +158,8 @@ class UserAdminIntegrationTest {
                 .content(userBody("30000440", "Sesión", email, "CLIENTE", "5678")))
             .andExpect(status().isOk());
 
-        http.perform(post("/api/v1/auth/refresh").cookie(cookie))
+        http.perform(post("/api/v1/auth/refresh").cookie(cookie)
+                .header("Origin", "http://localhost:5173"))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.error").value("Sesión inválida"));
     }

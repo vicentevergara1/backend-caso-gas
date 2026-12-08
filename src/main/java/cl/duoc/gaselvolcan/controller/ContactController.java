@@ -22,6 +22,7 @@ public class ContactController {
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Registra una consulta de contacto")
     @ApiResponse(responseCode = "201", description = "Consulta registrada")
+    @ApiResponse(responseCode = "429", description = "Demasiadas consultas desde la misma conexión")
     public ContactView create(@Valid @RequestBody ContactRequest request) {
         return service.create(request);
     }

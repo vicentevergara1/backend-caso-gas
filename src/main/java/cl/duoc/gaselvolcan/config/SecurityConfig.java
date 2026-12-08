@@ -3,6 +3,8 @@ package cl.duoc.gaselvolcan.config;
 import cl.duoc.gaselvolcan.dto.common.ErrorResponse;
 import cl.duoc.gaselvolcan.model.UserAccount;
 import cl.duoc.gaselvolcan.repository.UserRepository;
+import cl.duoc.gaselvolcan.services.ClientIpResolver;
+import cl.duoc.gaselvolcan.services.RequestRateLimiter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
@@ -118,6 +120,8 @@ public class SecurityConfig {
     }
 
     @Bean SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
+                                                   RequestRateLimiter rateLimiter,
+                                                   ClientIpResolver clientIps,
                                                    @Value("${app.security.strict:false}") boolean strictSecurity,
                                                    @Value("${app.cors-origin}") String corsOrigin)
             throws Exception {
@@ -130,6 +134,8 @@ public class SecurityConfig {
         return http.csrf(csrf -> csrf.disable())
             .cors(cors -> {})
             .addFilterBefore(new OriginCheckFilter(new HashSet<>(origins), objectMapper), CorsFilter.class)
+            .addFilterAfter(new PublicRateLimitFilter(rateLimiter, clientIps, objectMapper),
+                OriginCheckFilter.class)
             .headers(headers -> headers
                 .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31_536_000)))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

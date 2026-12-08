@@ -48,7 +48,8 @@ class AuthFlowIntegrationTest {
 
     @Test void refreshRotatesTokenAndRejectsTheOldOne() throws Exception {
         Cookie original = loginCookie("admin@duoc.cl", "Admin1234");
-        MvcResult refreshed = http.perform(post("/api/v1/auth/refresh").cookie(original))
+        MvcResult refreshed = http.perform(post("/api/v1/auth/refresh").cookie(original)
+                .header("Origin", "http://localhost:5173"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.accessToken").exists())
             .andExpect(jsonPath("$.user.role").value("ADMIN"))
@@ -59,18 +60,22 @@ class AuthFlowIntegrationTest {
         org.assertj.core.api.Assertions.assertThat(rotatedValue)
             .isNotEqualTo(original.getValue());
 
-        http.perform(post("/api/v1/auth/refresh").cookie(original))
+        http.perform(post("/api/v1/auth/refresh").cookie(original)
+                .header("Origin", "http://localhost:5173"))
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.error").value("Sesión inválida"));
-        http.perform(post("/api/v1/auth/refresh").cookie(rotated))
+        http.perform(post("/api/v1/auth/refresh").cookie(rotated)
+                .header("Origin", "http://localhost:5173"))
             .andExpect(status().isOk());
     }
 
     @Test void logoutInvalidatesTheRefreshToken() throws Exception {
         Cookie cookie = loginCookie("vendedor@duoc.cl", "Vendedor12");
-        http.perform(post("/api/v1/auth/logout").cookie(cookie))
+        http.perform(post("/api/v1/auth/logout").cookie(cookie)
+                .header("Origin", "http://localhost:5173"))
             .andExpect(status().isNoContent());
-        http.perform(post("/api/v1/auth/refresh").cookie(cookie))
+        http.perform(post("/api/v1/auth/refresh").cookie(cookie)
+                .header("Origin", "http://localhost:5173"))
             .andExpect(status().isUnauthorized());
     }
 
@@ -78,6 +83,30 @@ class AuthFlowIntegrationTest {
         Cookie cookie = loginCookie("admin@duoc.cl", "Admin1234");
         http.perform(post("/api/v1/auth/refresh").cookie(cookie)
                 .header("Origin", "http://evil.example"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error").value("Origen no permitido"));
+    }
+
+    @Test void refreshWithoutOriginIsRejected() throws Exception {
+        Cookie cookie = loginCookie("admin@duoc.cl", "Admin1234");
+        http.perform(post("/api/v1/auth/refresh").cookie(cookie))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.error").value("Origen requerido"));
+    }
+
+    @Test void refreshAcceptsConfiguredRefererWhenOriginIsMissing() throws Exception {
+        Cookie cookie = loginCookie("admin@duoc.cl", "Admin1234");
+        http.perform(post("/api/v1/auth/refresh").cookie(cookie)
+                .header("Referer", "http://localhost:5173/"))
+            .andExpect(status().isOk());
+    }
+
+    @Test void unsafeRequestWithCrossSiteFetchMetadataIsRejected() throws Exception {
+        http.perform(post("/api/v1/contact")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("Sec-Fetch-Site", "cross-site")
+                .content("{\"name\":\"Origen\",\"email\":\"origen@gmail.com\","
+                    + "\"comment\":\"Prueba\"}"))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.error").value("Origen no permitido"));
     }
@@ -114,6 +143,22 @@ class AuthFlowIntegrationTest {
             .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("Demasiados")));
     }
 
+    @Test void loginRateLimitUsesForwardedClientIp() throws Exception {
+        String body = "{\"email\":\"rate-limit-ip@gmail.com\",\"password\":\"1234\"}";
+        for (int attempt = 0; attempt < 5; attempt++) {
+            http.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                    .header("X-Forwarded-For", "203.0.113.50").content(body))
+                .andExpect(status().isUnauthorized());
+        }
+        http.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .header("X-Forwarded-For", "203.0.113.50").content(body))
+            .andExpect(status().isTooManyRequests());
+
+        http.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .header("X-Forwarded-For", "203.0.113.51").content(body))
+            .andExpect(status().isUnauthorized());
+    }
+
     @Test void refreshSessionsAreCappedPerUser() throws Exception {
         String register = "{\"run\":\"30000120\",\"firstName\":\"Sesiones\",\"lastName\":\"Múltiples\","
             + "\"email\":\"sesiones-cap@gmail.com\",\"password\":\"1234\"}";
@@ -129,9 +174,11 @@ class AuthFlowIntegrationTest {
         }
         org.assertj.core.api.Assertions.assertThat(firstLogin.getValue())
             .isNotEqualTo(lastLogin.getValue());
-        http.perform(post("/api/v1/auth/refresh").cookie(firstLogin))
+        http.perform(post("/api/v1/auth/refresh").cookie(firstLogin)
+                .header("Origin", "http://localhost:5173"))
             .andExpect(status().isUnauthorized());
-        http.perform(post("/api/v1/auth/refresh").cookie(lastLogin))
+        http.perform(post("/api/v1/auth/refresh").cookie(lastLogin)
+                .header("Origin", "http://localhost:5173"))
             .andExpect(status().isOk());
     }
 

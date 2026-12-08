@@ -7,6 +7,7 @@ import cl.duoc.gaselvolcan.dto.user.UserView;
 import cl.duoc.gaselvolcan.model.UserAccount;
 import cl.duoc.gaselvolcan.repository.UserRepository;
 import cl.duoc.gaselvolcan.services.AuthenticationService;
+import cl.duoc.gaselvolcan.services.ClientIpResolver;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -33,13 +34,16 @@ public class AuthController {
     private static final String COOKIE_NAME = "gas_refresh";
     private final AuthenticationService service;
     private final UserRepository users;
+    private final ClientIpResolver clientIps;
     private final boolean secureCookie;
     private final String sameSite;
 
     public AuthController(AuthenticationService service, UserRepository users,
+                          ClientIpResolver clientIps,
                           @Value("${app.cookie-secure}") boolean secureCookie,
                           @Value("${app.cookie-same-site}") String sameSite) {
         this.service = service; this.users = users;
+        this.clientIps = clientIps;
         this.secureCookie = secureCookie; this.sameSite = sameSite;
     }
 
@@ -63,7 +67,7 @@ public class AuthController {
     })
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request,
                                               HttpServletRequest httpRequest) {
-        return tokenResponse(service.login(request, httpRequest.getRemoteAddr()), HttpStatus.OK);
+        return tokenResponse(service.login(request, clientIps.resolve(httpRequest)), HttpStatus.OK);
     }
 
     @PostMapping("/refresh")
