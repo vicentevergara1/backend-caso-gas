@@ -13,6 +13,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.*;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.*;
 
@@ -34,6 +36,12 @@ public class DispatchSecurity {
         grants.setAuthoritiesClaimName("roles"); grants.setAuthorityPrefix("");
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(grants);
+        var bearerEntryPoint = new BearerTokenAuthenticationEntryPoint();
+        AuthenticationEntryPoint jsonAuthentication = (request, response, exception) -> {
+            bearerEntryPoint.commence(request, response, exception);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"error\":\"Autenticación necesaria\"}");
+        };
         return http.csrf(csrf -> csrf.disable()).cors(cors -> {})
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
@@ -51,17 +59,14 @@ public class DispatchSecurity {
                 .requestMatchers(HttpMethod.GET, "/api/v1/deliveries/order/*").authenticated()
                 .anyRequest().denyAll())
             .exceptionHandling(errors -> errors
-                .authenticationEntryPoint((request, response, exception) -> {
-                    response.setStatus(401);
-                    response.setContentType("application/json;charset=UTF-8");
-                    response.getWriter().write("{\"error\":\"Autenticación necesaria\"}");
-                })
+                .authenticationEntryPoint(jsonAuthentication)
                 .accessDeniedHandler((request, response, exception) -> {
                     response.setStatus(403);
                     response.setContentType("application/json;charset=UTF-8");
                     response.getWriter().write("{\"error\":\"Acceso denegado\"}");
                 }))
-            .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
+            .oauth2ResourceServer(oauth -> oauth.authenticationEntryPoint(jsonAuthentication)
+                .jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
             .build();
     }
     @Bean CorsConfigurationSource corsConfigurationSource(@Value("${app.cors-origin}") String allowed) {

@@ -16,8 +16,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ApiIntegrationTest {
     @Autowired MockMvc http;
 
-    @Test void anonymousCatalogNeedsAuthentication() throws Exception {
-        http.perform(get("/api/v1/products")).andExpect(status().isUnauthorized());
+    @Test void catalogNeedsValidAuthentication() throws Exception {
+        http.perform(get("/api/v1/products"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error").value("Autenticación necesaria"));
+        http.perform(get("/api/v1/products").header("Authorization", "Bearer token-invalido"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(header().exists("WWW-Authenticate"))
+            .andExpect(jsonPath("$.error").value("Autenticación necesaria"));
     }
 
     @Test void anonymousCannotModifyProducts() throws Exception {
