@@ -8,9 +8,27 @@ La documentación de los cambios por fase está en [`docs/`](docs/README.md).
 
 ## Antes de iniciar
 
-1. Tener Java 17 o Java 21, Maven 3.9+ y MySQL 8 iniciado. También puedes abrir
-   `pom.xml` directamente en IntelliJ IDEA o NetBeans.
-2. Crear la base de datos (en MySQL Workbench, phpMyAdmin o consola):
+1. Tener Java 17 o Java 21, Maven 3.9+ y MySQL 8.4. La forma recomendada en
+   este repositorio es MySQL en Docker; también puedes usar una instancia
+   nativa. Para el despliegue completo en el notebook, sigue
+   [`docs/despliegue-backend.md`](docs/despliegue-backend.md).
+
+2. Preparar MySQL:
+
+   **Docker (recomendado):**
+
+   ```bash
+   sudo install -d -m 0755 /etc/gas-el-volcan
+   sudo install -m 0600 deploy/mysql.env.example /etc/gas-el-volcan/mysql.env
+   sudoedit /etc/gas-el-volcan/mysql.env
+   sudo ./deploy/start-mysql.sh
+   ```
+
+   Completa `MYSQL_PASSWORD` y `MYSQL_ROOT_PASSWORD`. El contenedor crea la
+   base vacía `gas_el_volcan` y el usuario `gas_app`; Flyway crea las tablas al
+   arrancar el backend. No ejecutes `down -v` si quieres conservar los datos.
+
+   **MySQL nativo:** inicia MySQL 8 y crea la base:
 
    ```sql
    CREATE DATABASE IF NOT EXISTS gas_el_volcan
@@ -22,8 +40,13 @@ La documentación de los cambios por fase está en [`docs/`](docs/README.md).
    terminal o en la configuración Run del IDE. Es imprescindible
    `JWT_SECRET_BASE64`, un secreto nuevo y aleatorio de 32 bytes codificado en
    Base64. En Windows puedes ejecutar
-   `powershell -File scripts/generar-secret.ps1` y copiar el resultado a
-   `JWT_SECRET_BASE64` dentro de `.env`.
+   `powershell -File scripts/windows/generar-secret.ps1` y copiar el resultado
+   a `JWT_SECRET_BASE64` dentro de `.env`.
+
+   Con MySQL en Docker, `DB_USER=gas_app` y `DB_PASSWORD` debe ser el mismo
+   valor que `MYSQL_PASSWORD` del archivo de MySQL. Con MySQL nativo, ajusta
+   `DB_USER` y `DB_PASSWORD` a un usuario con permisos sobre la base.
+
 4. Para crear el usuario administrativo en la primera ejecución, define
    `ADMIN_EMAIL` y `ADMIN_PASSWORD` (entre 4 y 10 caracteres). De igual forma
    `SELLER_EMAIL` y `SELLER_PASSWORD` para vendedor. Los correos deben usar
@@ -37,12 +60,19 @@ La documentación de los cambios por fase está en [`docs/`](docs/README.md).
 
    En Windows también puedes ejecutar `Copy-Item .env.example .env` desde
    PowerShell, completar los datos del nuevo `.env` y ejecutar
-   `powershell -File scripts/iniciar-backend.ps1`, que carga esas variables
-   antes de iniciar Maven.
+   `powershell -File scripts/windows/iniciar-backend.ps1`, que carga esas
+   variables antes de iniciar Maven.
 
 6. Abrir Swagger: `http://localhost:8080/swagger-ui/index.html`. En Authorize
    usa el **access token** devuelto por `/api/v1/auth/login` (Bearer JWT). La
    documentación describe también las rutas públicas.
+
+### Despliegue en el notebook
+
+El runbook [`docs/despliegue-backend.md`](docs/despliegue-backend.md) cubre el
+despliegue completo: MySQL 8.4 en Docker, backend con systemd, Tailscale Funnel
+y frontend en GitHub Pages. Incluye variables de producción, permisos de
+archivos, backup, rollback y verificación.
 
 ### Migraciones de base de datos
 
@@ -249,6 +279,11 @@ src/main/resources/
 - `config`: JWT, CORS, Swagger, datos iniciales, filtro de origen y
   verificaciones de arranque. `InitialData` crea categorías y 14 productos de
   ejemplo si la base está vacía.
+- `deploy/`: `mysql-compose.yml` (MySQL 8.4.10), `mysql.env.example` y
+  `start-mysql.sh` para levantar la base en Docker.
+- `scripts/windows/`: utilidades PowerShell para generar el secreto y cargar
+  `.env` en Windows.
+- `docs/despliegue-backend.md`: runbook de operación en el notebook.
 
 `GasElVolcanApplication` permanece en `cl.duoc.gaselvolcan` para que Spring Boot
 descubra los componentes de todos los subpaquetes.
