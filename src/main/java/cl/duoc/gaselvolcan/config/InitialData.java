@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
@@ -20,6 +22,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 @Configuration
 public class InitialData {
+    private static final Logger log = LoggerFactory.getLogger(InitialData.class);
+
     @Bean
     ApplicationRunner seedData(CategoryRepository categories, ProductRepository products,
                                UserRepository users, PasswordEncoder encoder,
@@ -28,9 +32,7 @@ public class InitialData {
                                @Value("${app.seller-email}") String sellerEmail,
                                @Value("${app.seller-password}") String sellerPassword) {
         return args -> {
-            if (categories.count() == 0) categories.saveAll(List.of(
-                new Category("Cilindros", "cilindros"), new Category("Mangueras", "mangueras"),
-                new Category("Reguladores", "reguladores"), new Category("Accesorios", "accesorios")));
+            seedCategories(categories);
             if (products.count() == 0) {
                 Map<String, Category> byName = categories.findAll().stream()
                     .collect(Collectors.toMap(c -> c.name, Function.identity()));
@@ -58,6 +60,17 @@ public class InitialData {
         };
     }
 
+    private static void seedCategories(CategoryRepository categories) {
+        seedCategory(categories, "Cilindros", "cilindros");
+        seedCategory(categories, "Mangueras", "mangueras");
+        seedCategory(categories, "Reguladores", "reguladores");
+        seedCategory(categories, "Accesorios", "accesorios");
+    }
+
+    private static void seedCategory(CategoryRepository categories, String name, String slug) {
+        if (categories.findByName(name).isEmpty()) categories.save(new Category(name, slug));
+    }
+
     private static Product product(String id, String code, String name, Category category, int price,
                                    String image, String description, boolean featured) {
         return new Product(id, code, name, category, money(price), 100, 10, image, description, featured);
@@ -69,10 +82,17 @@ public class InitialData {
 
     private static void operator(UserRepository users, PasswordEncoder encoder, String email, String password,
                                  String run, String firstName, String lastName, UserAccount.Role role) {
-        if (!email.isBlank() && password.length() >= 4 && password.length() <= 10
-            && !users.existsByEmailIgnoreCase(email) && !users.existsByRun(run)) {
-            users.save(new UserAccount(run, firstName, lastName, email.trim().toLowerCase(),
-                encoder.encode(password), null, "Metropolitana", "Santiago", "Casa central", role));
+        if (email == null || email.isBlank()) return;
+        if (password == null || password.length() < 4 || password.length() > 10) {
+            log.warn("No se creó el usuario {}: la contraseña debe tener entre 4 y 10 caracteres", email);
+            return;
         }
+        if (users.existsByEmailIgnoreCase(email)) return;
+        if (users.existsByRun(run)) {
+            log.warn("No se creó el usuario {}: el RUN {} ya está en uso", email, run);
+            return;
+        }
+        users.save(new UserAccount(run, firstName, lastName, email.trim().toLowerCase(),
+            encoder.encode(password), null, "Metropolitana", "Santiago", "Casa central", role));
     }
 }
