@@ -94,9 +94,9 @@ public class SecurityConfig {
                 else auth.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").authenticated();
                 if (catalogPublic) auth.requestMatchers(HttpMethod.GET,
                     "/api/v1/products", "/api/v1/products/**", "/api/v1/categories").permitAll();
-                else auth.requestMatchers(HttpMethod.GET,
-                    "/api/v1/products", "/api/v1/products/**", "/api/v1/categories").authenticated();
-                auth.requestMatchers(HttpMethod.GET, "/api/v1/categories/*").authenticated();
+                auth.requestMatchers(HttpMethod.GET,
+                    "/api/v1/products", "/api/v1/products/**", "/api/v1/categories", "/api/v1/categories/*")
+                    .hasAnyRole("ADMIN", "CLIENTE", "VENDEDOR");
                 auth.requestMatchers("/api/v1/categories", "/api/v1/categories/**").hasRole("ADMIN");
                 auth.requestMatchers("/api/v1/staff/drivers").hasAnyRole("ADMIN", "OPERADORA");
                 auth.requestMatchers(HttpMethod.PATCH, "/api/v1/orders/*/status")

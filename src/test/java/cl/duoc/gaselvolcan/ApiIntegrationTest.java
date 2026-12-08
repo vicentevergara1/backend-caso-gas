@@ -5,8 +5,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import static org.hamcrest.Matchers.greaterThan;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -37,6 +38,17 @@ class ApiIntegrationTest {
 
     @Test void anonymousCategoriesNeedAuthentication() throws Exception {
         http.perform(get("/api/v1/categories")).andExpect(status().isUnauthorized());
+    }
+
+    @Test void catalogPermissionsMatchStoreRoles() throws Exception {
+        for (String path : new String[] {"/api/v1/products", "/api/v1/categories"}) {
+            for (String role : new String[] {"ROLE_OPERADORA", "ROLE_REPARTIDOR"}) {
+                http.perform(get(path).with(jwt().authorities(new SimpleGrantedAuthority(role))))
+                    .andExpect(status().isForbidden());
+            }
+            http.perform(get(path).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_VENDEDOR"))))
+                .andExpect(status().isOk());
+        }
     }
 
     @Test void catalogGetAllowsConfiguredCorsOrigin() throws Exception {
