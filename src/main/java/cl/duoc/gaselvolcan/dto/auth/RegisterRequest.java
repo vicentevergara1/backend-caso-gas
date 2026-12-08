@@ -1,7 +1,7 @@
 package cl.duoc.gaselvolcan.dto.auth;
 
 import static cl.duoc.gaselvolcan.dto.common.ValidationPatterns.ALLOWED_EMAIL_DOMAINS;
-import static cl.duoc.gaselvolcan.dto.common.ValidationPatterns.RUN_PATTERN;
+import static cl.duoc.gaselvolcan.dto.common.ValidationPatterns.RUN_OPTIONAL_PATTERN;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -11,9 +11,9 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 public record RegisterRequest(
-    @NotBlank @Pattern(regexp = RUN_PATTERN, message = "RUN inválido") String run,
+    @Pattern(regexp = RUN_OPTIONAL_PATTERN, message = "RUN inválido") String run,
     @NotBlank @Size(max = 50) String firstName,
-    @NotBlank @Size(max = 100) String lastName,
+    @Size(max = 100) String lastName,
     @NotBlank @Size(max = 100) @Email
     @Pattern(regexp = ALLOWED_EMAIL_DOMAINS, message = "Dominio de correo no permitido")
     String email,

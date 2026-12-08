@@ -2,6 +2,7 @@ package cl.duoc.gaselvolcan;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -9,6 +10,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -28,6 +30,15 @@ class UserAdminIntegrationTest {
 
     private String adminToken() throws Exception {
         return login("admin@duoc.cl", "Admin1234").get("accessToken").asText();
+    }
+
+    private Cookie refreshCookie(String email, String password) throws Exception {
+        MvcResult result = http.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"))
+            .andExpect(status().isOk()).andReturn();
+        String setCookie = result.getResponse().getHeader("Set-Cookie");
+        String value = setCookie.substring("gas_refresh=".length(), setCookie.indexOf(';'));
+        return new Cookie("gas_refresh", value);
     }
 
     private String userBody(String run, String firstName, String email, String role, String password) {
@@ -130,6 +141,26 @@ class UserAdminIntegrationTest {
         http.perform(delete("/api/v1/admin/users/" + id).header("Authorization", "Bearer " + admin))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.error").value("El usuario tiene pedidos asociados"));
+    }
+
+    @Test void updatingPasswordRevokesRefreshSessions() throws Exception {
+        String admin = adminToken();
+        String email = "revocar-sesion@gmail.com";
+        String response = http.perform(post("/api/v1/admin/users").header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(userBody("30000440", "Sesión", email, "CLIENTE", "1234")))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long id = json.readTree(response).get("id").asLong();
+        Cookie cookie = refreshCookie(email, "1234");
+
+        http.perform(put("/api/v1/admin/users/" + id).header("Authorization", "Bearer " + admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(userBody("30000440", "Sesión", email, "CLIENTE", "5678")))
+            .andExpect(status().isOk());
+
+        http.perform(post("/api/v1/auth/refresh").cookie(cookie))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error").value("Sesión inválida"));
     }
 
     @Test void clientCannotAccessAdminUsers() throws Exception {

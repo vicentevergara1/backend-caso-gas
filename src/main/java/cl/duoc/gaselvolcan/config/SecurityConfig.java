@@ -29,9 +29,15 @@ import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
@@ -72,8 +78,43 @@ public class SecurityConfig {
     }
 
     @Bean JwtEncoder jwtEncoder(SecretKey key) { return new NimbusJwtEncoder(new ImmutableSecret<>(key)); }
-    @Bean JwtDecoder jwtDecoder(SecretKey key) {
-        return NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+    @Bean JwtDecoder jwtDecoder(SecretKey key, UserRepository users) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(key)
+            .macAlgorithm(MacAlgorithm.HS256).build();
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+            JwtValidators.createDefaultWithIssuer("gas-el-volcan"),
+            new AccountRoleValidator(users)));
+        return decoder;
+    }
+
+    private static final class AccountRoleValidator implements OAuth2TokenValidator<Jwt> {
+        private final UserRepository users;
+
+        private AccountRoleValidator(UserRepository users) {
+            this.users = users;
+        }
+
+        @Override
+        public OAuth2TokenValidatorResult validate(Jwt token) {
+            String subject = token.getSubject();
+            if (subject == null || subject.isBlank())
+                return failure("Token sin usuario");
+            UserAccount account = users.findByEmailIgnoreCase(subject).orElse(null);
+            if (account == null)
+                return failure("Usuario no válido");
+            Object claim = token.getClaim("roles");
+            if (!(claim instanceof List<?> roles))
+                return failure("Roles de token inválidos");
+            if (roles.size() != 1 || !(roles.get(0) instanceof String role)
+                || !account.role.name().equals(role))
+                return failure("Rol de token desactualizado");
+            return OAuth2TokenValidatorResult.success();
+        }
+
+        private static OAuth2TokenValidatorResult failure(String description) {
+            return OAuth2TokenValidatorResult.failure(
+                new OAuth2Error("invalid_token", description, null));
+        }
     }
 
     @Bean SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
@@ -120,7 +161,11 @@ public class SecurityConfig {
                     .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                     .anyRequest().authenticated();
             })
-            .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
+            .oauth2ResourceServer(oauth -> oauth
+                .authenticationEntryPoint((request, response, exception) ->
+                    writeJsonError(response, HttpServletResponse.SC_UNAUTHORIZED,
+                        "No autenticado", objectMapper))
+                .jwt(jwt -> jwt.jwtAuthenticationConverter(converter)))
             .build();
     }
 

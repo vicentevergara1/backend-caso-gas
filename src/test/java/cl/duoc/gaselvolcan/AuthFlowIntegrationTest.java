@@ -28,6 +28,15 @@ class AuthFlowIntegrationTest {
     @Autowired JwtEncoder jwtEncoder;
     private final ObjectMapper json = new ObjectMapper();
 
+    private String token(String issuer, String subject, String role) {
+        Instant now = Instant.now();
+        JwtClaimsSet claims = JwtClaimsSet.builder().issuer(issuer)
+            .issuedAt(now).expiresAt(now.plusSeconds(300))
+            .subject(subject).claim("roles", List.of(role)).build();
+        return jwtEncoder.encode(JwtEncoderParameters.from(
+            JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+    }
+
     private Cookie loginCookie(String email, String password) throws Exception {
         MvcResult result = http.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"))
@@ -74,15 +83,24 @@ class AuthFlowIntegrationTest {
     }
 
     @Test void meWithDeletedUserReturnsUnauthorized() throws Exception {
-        Instant now = Instant.now();
-        JwtClaimsSet claims = JwtClaimsSet.builder().issuer("gas-el-volcan")
-            .issuedAt(now).expiresAt(now.plusSeconds(300))
-            .subject("fantasma@gmail.com").claim("roles", List.of("ROLE_CLIENTE")).build();
-        String token = jwtEncoder.encode(JwtEncoderParameters.from(
-            JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+        String token = token("gas-el-volcan", "fantasma@gmail.com", "ROLE_CLIENTE");
         http.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
             .andExpect(status().isUnauthorized())
-            .andExpect(jsonPath("$.error").value("Usuario no válido"));
+            .andExpect(jsonPath("$.error").value("No autenticado"));
+    }
+
+    @Test void tokenWithWrongIssuerIsRejected() throws Exception {
+        String token = token("otro-emisor", "admin@duoc.cl", "ROLE_ADMIN");
+        http.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error").value("No autenticado"));
+    }
+
+    @Test void tokenWithOutdatedRoleIsRejected() throws Exception {
+        String token = token("gas-el-volcan", "admin@duoc.cl", "ROLE_CLIENTE");
+        http.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error").value("No autenticado"));
     }
 
     @Test void loginIsLimitedAfterRepeatedFailures() throws Exception {

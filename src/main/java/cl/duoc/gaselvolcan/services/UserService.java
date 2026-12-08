@@ -8,6 +8,7 @@ import cl.duoc.gaselvolcan.repository.RefreshSessionRepository;
 import cl.duoc.gaselvolcan.repository.UserRepository;
 
 import java.util.List;
+import java.util.Locale;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -36,16 +37,17 @@ public class UserService {
     @Transactional
     public UserView create(AdminUserRequest request) {
         String email = request.email().trim().toLowerCase();
-        String run = request.run().trim();
+        String run = clean(request.run());
         if (users.existsByEmailIgnoreCase(email))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El correo ya está registrado");
-        if (users.existsByRun(run))
+        if (run != null && users.existsByRun(run))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El RUN ya está registrado");
         if (request.password() == null || request.password().isBlank())
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña es obligatoria");
+        String lastName = request.lastName() == null ? "" : request.lastName().trim();
         try {
             UserAccount user = users.saveAndFlush(new UserAccount(run, request.firstName().trim(),
-                request.lastName().trim(), email, encoder.encode(request.password()),
+                lastName, email, encoder.encode(request.password()),
                 request.birthDate(), clean(request.region()), clean(request.commune()),
                 clean(request.address()), role(request.role())));
             return UserView.from(user);
@@ -60,13 +62,17 @@ public class UserService {
         UserAccount user = users.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario inexistente"));
         String email = request.email().trim().toLowerCase();
-        String run = request.run().trim();
+        String run = clean(request.run());
         if (!user.email.equalsIgnoreCase(email) && users.existsByEmailIgnoreCase(email))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El correo ya está registrado");
-        if (!user.run.equals(run) && users.existsByRun(run))
+        if (!java.util.Objects.equals(user.run, run) && run != null && users.existsByRun(run))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El RUN ya está registrado");
 
         UserAccount.Role nextRole = role(request.role());
+        boolean passwordChanged = request.password() != null && !request.password().isBlank();
+        boolean revokeSessions = !user.email.equalsIgnoreCase(email)
+            || user.role != nextRole
+            || passwordChanged;
         if (user.role == UserAccount.Role.ROLE_ADMIN && nextRole != UserAccount.Role.ROLE_ADMIN
             && users.countByRole(UserAccount.Role.ROLE_ADMIN) <= 1)
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -74,7 +80,7 @@ public class UserService {
 
         user.run = run;
         user.firstName = request.firstName().trim();
-        user.lastName = request.lastName().trim();
+        user.lastName = request.lastName() == null ? "" : request.lastName().trim();
         user.refreshName();
         user.email = email;
         user.birthDate = request.birthDate();
@@ -82,10 +88,12 @@ public class UserService {
         user.commune = clean(request.commune());
         user.address = clean(request.address());
         user.role = nextRole;
-        if (request.password() != null && !request.password().isBlank())
+        if (passwordChanged)
             user.passwordHash = encoder.encode(request.password());
         try {
-            return UserView.from(users.saveAndFlush(user));
+            UserAccount saved = users.saveAndFlush(user);
+            if (revokeSessions) refreshSessions.deleteByUserId(id);
+            return UserView.from(saved);
         } catch (DataIntegrityViolationException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "El correo o RUN ya está registrado");
@@ -111,7 +119,7 @@ public class UserService {
     }
 
     public static UserAccount.Role role(String value) {
-        return UserAccount.Role.valueOf("ROLE_" + value.trim().toUpperCase());
+        return UserAccount.Role.valueOf("ROLE_" + value.trim().toUpperCase(Locale.ROOT));
     }
 
     private static String clean(String value) {

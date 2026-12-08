@@ -12,7 +12,7 @@ public class UserAccount {
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
 
-    @Column(nullable = false, unique = true, length = 9) public String run;
+    @Column(nullable = true, unique = true, length = 9) public String run;
 
     /** Nombre completo derivado de firstName + lastName; se conserva por compatibilidad. */
     @Column(nullable = false, length = 120) public String name;
@@ -43,8 +43,8 @@ public class UserAccount {
                        String commune, String address, Role role) {
         this.run = run;
         this.firstName = firstName;
-        this.lastName = lastName;
-        this.name = (firstName + " " + lastName).trim();
+        this.lastName = lastName == null ? "" : lastName;
+        this.name = (firstName + " " + this.lastName).trim();
         if (this.name.length() > 120) this.name = this.name.substring(0, 120);
         this.email = email;
         this.passwordHash = passwordHash;
@@ -56,7 +56,8 @@ public class UserAccount {
     }
 
     public void refreshName() {
-        String fullName = (firstName + " " + lastName).trim();
+        this.lastName = lastName == null ? "" : lastName;
+        String fullName = (firstName + " " + this.lastName).trim();
         this.name = fullName.length() > 120 ? fullName.substring(0, 120) : fullName;
     }
 }

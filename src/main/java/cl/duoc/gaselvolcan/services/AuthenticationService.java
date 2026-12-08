@@ -58,15 +58,16 @@ public class AuthenticationService {
     @Transactional
     public Tokens register(RegisterRequest request) {
         String email = request.email().trim().toLowerCase();
-        String run = request.run().trim();
+        String run = clean(request.run());
         if (users.existsByEmailIgnoreCase(email))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El correo ya está registrado");
-        if (users.existsByRun(run))
+        if (run != null && users.existsByRun(run))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El RUN ya está registrado");
+        String lastName = request.lastName() == null ? "" : request.lastName().trim();
         UserAccount user;
         try {
             user = users.saveAndFlush(new UserAccount(run, request.firstName().trim(),
-                request.lastName().trim(), email, encoder.encode(request.password()),
+                lastName, email, encoder.encode(request.password()),
                 request.birthDate(), clean(request.region()), clean(request.commune()),
                 clean(request.address()), UserAccount.Role.ROLE_CLIENTE));
         } catch (DataIntegrityViolationException exception) {

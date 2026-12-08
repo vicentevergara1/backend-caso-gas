@@ -86,6 +86,24 @@ class ApiIntegrationTest {
             .andExpect(jsonPath("$.error").value(containsString("RUN")));
     }
 
+    @Test void registrationAllowsMissingRunAndLastName() throws Exception {
+        String first = "{\"firstName\":\"Cliente\",\"email\":\"cliente-sin-run@gmail.com\","
+            + "\"password\":\"1234\"}";
+        http.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+            .content(first))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.accessToken").exists())
+            .andExpect(jsonPath("$.user.run").isEmpty())
+            .andExpect(jsonPath("$.user.lastName").value(""));
+
+        String second = "{\"firstName\":\"Otro\",\"email\":\"cliente-sin-run-dos@gmail.com\","
+            + "\"password\":\"1234\"}";
+        http.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+            .content(second))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.user.run").isEmpty());
+    }
+
     @Test void loginRejectsForeignEmailDomain() throws Exception {
         String body = "{\"email\":\"admin@test.cl\",\"password\":\"Admin1234\"}";
         http.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
