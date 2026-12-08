@@ -5,8 +5,8 @@ al backend para cumplir el contrato v2. La fuente de verdad funcional sigue
 siendo `docs/api-contract.md` del repositorio del frontend
 (`CASO-GAS/docs/api-contract.md`).
 
-- Fecha de cierre de esta implementación: 2026-12-05.
-- Rama: `benja`.
+- Fecha de cierre de esta implementación: 2026-12-08.
+- Rama: `main`.
 - API: `/api/v1`.
 - Stack: Spring Boot 3.2.4, Java 17, MySQL 8.4, H2 para pruebas, Flyway, JWT.
 
@@ -20,7 +20,6 @@ siendo `docs/api-contract.md` del repositorio del frontend
 | [Fase 5](fase-05-contacto.md) | Contacto | B-11, formulario y bandeja admin |
 | [Fase 6](fase-06-migraciones-pruebas-y-documentacion.md) | Cierre | B-12, B-13, B-14 |
 | [Posterior](posterior-endurecimiento.md) | Despliegue seguro | B-15, B-21, B-22 |
-| [Plan de corrección](plan-correccion-backend.md) | Correcciones | C-01 a C-28 y estado de la rama |
 | [Despliegue](despliegue-backend.md) | Operación | Runbook MySQL Docker, systemd, Funnel y GitHub Pages |
 
 ## Decisiones transversales

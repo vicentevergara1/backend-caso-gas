@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Inicia el contenedor MySQL de Gas El Volcán.
-# Uso normal en el notebook:
+# Uso normal en el servidor:
 #   sudo ./deploy/start-mysql.sh
 #
 # Variables opcionales:

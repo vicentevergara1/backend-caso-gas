@@ -1,10 +1,10 @@
 # Runbook de despliegue del backend — Gas El Volcán
 
-**Estado:** runbook operativo para la entrega EFT  
-**Fecha:** 2026-12-08  
-**Rama:** `benja`  
-**Alcance:** backend Spring Boot en el notebook Fedora, MySQL 8.4 en Docker,
-Tailscale Funnel y frontend estático en GitHub Pages.
+- **Estado:** runbook operativo para la entrega EFT.
+- **Fecha:** 2026-12-08.
+- **Rama:** `main`.
+- **Alcance:** backend Spring Boot en un servidor Fedora, MySQL 8.4 en Docker,
+  Tailscale Funnel y frontend estático en GitHub Pages.
 
 > Este documento se versiona en `docs/` y **no** debe agregarse a `.gitignore`.
 > No contiene secretos: las contraseñas viven en `/etc/gas-el-volcan/*.env`
@@ -20,10 +20,10 @@ https://vicentevergara1.github.io/CASO-GAS/
         │  HTTPS + CORS + cookie de refresh
         ▼
 Tailscale Funnel
-https://<notebook>.<tailnet>.ts.net
+https://<host>.<tailnet>.ts.net
         │  HTTPS terminado por Tailscale
         ▼
-Notebook Fedora
+Servidor Fedora
   Spring Boot 127.0.0.1:8080
         │  JDBC 127.0.0.1:3306
         ▼
@@ -44,14 +44,15 @@ Decisiones cerradas:
 - CORS: `FRONTEND_ORIGIN=https://vicentevergara1.github.io` (sin barra final y
   sin la ruta `/CASO-GAS/`).
 - Cookies cross-site: `COOKIE_SECURE=true` y `COOKIE_SAME_SITE=None`.
-- **Fuera de alcance por ahora:** apagar/encender el notebook desde el celular o
-  el PC. El notebook debe permanecer encendido y enchufado durante la demo.
+- **Fuera de alcance por ahora:** apagar/encender el servidor desde el celular
+  o el PC. El servidor debe permanecer encendido y con conexión estable durante
+  la demo.
 
 ---
 
 ## 2. Prerrequisitos
 
-En el notebook Fedora:
+En el servidor Fedora:
 
 - Fedora actualizado y con conexión a Internet.
 - Docker Engine y plugin `docker compose` 2.17+ (por `up --wait`).
@@ -60,7 +61,7 @@ En el notebook Fedora:
 - Tailscale instalado, conectado y con Funnel habilitado para el nodo.
 - Usuario con `sudo`.
 - Reloj sincronizado (`timedatectl`), porque JWT y TLS dependen de la hora.
-- Suspensión automática desactivada mientras el notebook esté enchufado.
+- Suspensión automática y ahorro de energía desactivados.
 
 Comandos de comprobación:
 
@@ -107,7 +108,7 @@ sudo install -d -o root -g root -m 0700 /var/backups/gas-el-volcan
 
 ## 4. Crear MySQL en Docker
 
-El compose está versionado en `deploy/mysql-compose.yml`. En el notebook:
+El compose está versionado en `deploy/mysql-compose.yml`. En el servidor:
 
 ```bash
 sudo install -o root -g root -m 0640 \
@@ -237,7 +238,7 @@ SPRING_PROFILES_ACTIVE=prod
 PORT=8080
 SERVER_ADDRESS=127.0.0.1
 
-DB_URL="jdbc:mysql://127.0.0.1:3306/gas_el_volcan?useSSL=false&serverTimezone=UTC"
+DB_URL="jdbc:mysql://127.0.0.1:3306/gas_el_volcan?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
 DB_USER=gas_app
 DB_PASSWORD=<mismo-MYSQL_PASSWORD>
 DB_DDL_AUTO=validate
@@ -282,7 +283,7 @@ sudo chmod 0600 /etc/gas-el-volcan/backend.env
 
 ### 5.2 Servicio systemd
 
-Crear `/etc/systemd/system/gas-el-volcan.service`:
+Crear `/etc/systemd/system/gas-el-volcan-api.service`:
 
 ```ini
 [Unit]
@@ -316,14 +317,14 @@ Activar:
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now gas-el-volcan
-sudo systemctl status gas-el-volcan --no-pager
+sudo systemctl enable --now gas-el-volcan-api
+sudo systemctl status gas-el-volcan-api --no-pager
 ```
 
 Logs:
 
 ```bash
-sudo journalctl -u gas-el-volcan -f
+sudo journalctl -u gas-el-volcan-api -f
 sudo docker compose --env-file /etc/gas-el-volcan/mysql.env \
   -f /opt/gas-el-volcan/deploy/mysql-compose.yml logs -f mysql
 ```
@@ -346,7 +347,7 @@ sudo tailscale funnel --bg 8080
 tailscale funnel status
 ```
 
-La URL tendrá la forma `https://<notebook>.<tailnet>.ts.net`. Esa URL es la que
+La URL tendrá la forma `https://<host>.<tailnet>.ts.net`. Esa URL es la que
 se usará como `VITE_API_URL` del frontend. No usar `http://`, no agregar
 `/api/v1` y no agregar barra final.
 
@@ -359,7 +360,7 @@ sudo tailscale funnel --bg --https=8443 8080
 Comprobación desde otra red (datos móviles o PC):
 
 ```bash
-curl -i https://<notebook>.<tailnet>.ts.net/api/v1/products
+curl -i https://<host>.<tailnet>.ts.net/api/v1/products
 ```
 
 Debe responder `200` y no debe exponer MySQL ni SSH.
@@ -376,7 +377,7 @@ Variables de build:
 
 ```dotenv
 VITE_API_MODE=real
-VITE_API_URL=https://<notebook>.<tailnet>.ts.net
+VITE_API_URL=https://<host>.<tailnet>.ts.net
 ```
 
 Pasos:
@@ -408,14 +409,14 @@ FRONTEND_ORIGIN=https://vicentevergara1.github.io
 
 ```bash
 curl -i http://127.0.0.1:8080/api/v1/products
-curl -i https://<notebook>.<tailnet>.ts.net/api/v1/products
+curl -i https://<host>.<tailnet>.ts.net/api/v1/products
 ```
 
 ### 8.2 CORS
 
 ```bash
 curl -i -H "Origin: https://vicentevergara1.github.io" \
-  https://<notebook>.<tailnet>.ts.net/api/v1/products
+  https://<host>.<tailnet>.ts.net/api/v1/products
 ```
 
 Debe aparecer `Access-Control-Allow-Origin` con el origen exacto y
@@ -470,22 +471,22 @@ gunzip -c /var/backups/gas-el-volcan/<archivo>.sql.gz | \
 
 ---
 
-## 10. Reinicio del notebook
+## 10. Reinicio del servidor
 
 ```bash
 sudo systemctl enable docker
-sudo systemctl enable gas-el-volcan
+sudo systemctl enable gas-el-volcan-api
 sudo reboot
 ```
 
 Después del reinicio:
 
 ```bash
-sudo systemctl status gas-el-volcan --no-pager
+sudo systemctl status gas-el-volcan-api --no-pager
 sudo docker compose --env-file /etc/gas-el-volcan/mysql.env \
   -f /opt/gas-el-volcan/deploy/mysql-compose.yml ps
 curl -fsS http://127.0.0.1:8080/api/v1/products >/dev/null && echo API_OK
-curl -fsS https://<notebook>.<tailnet>.ts.net/api/v1/products >/dev/null && echo FUNNEL_OK
+curl -fsS https://<host>.<tailnet>.ts.net/api/v1/products >/dev/null && echo FUNNEL_OK
 ```
 
 El contenedor debe volver por `restart: unless-stopped`; el backend por
@@ -497,8 +498,8 @@ El contenedor debe volver por `restart: unless-stopped`; el backend por
 
 1. Guardar el JAR anterior antes de reemplazarlo.
 2. Hacer respaldo de la base antes de aplicar cambios.
-3. Si el nuevo JAR falla: `sudo systemctl stop gas-el-volcan`, restaurar el JAR
-   anterior y `sudo systemctl start gas-el-volcan`.
+3. Si el nuevo JAR falla: `sudo systemctl stop gas-el-volcan-api`, restaurar el
+   JAR anterior y `sudo systemctl start gas-el-volcan-api`.
 4. Si falla una migración: no editar `V1`/`V2`/`V3`; restaurar el respaldo y
    preparar una migración nueva.
 5. Si Funnel falla: revisar `tailscale funnel status` y la ACL de Tailscale.
@@ -522,8 +523,8 @@ El contenedor debe volver por `restart: unless-stopped`; el backend por
 Comandos útiles:
 
 ```bash
-sudo systemctl status gas-el-volcan --no-pager
-sudo journalctl -u gas-el-volcan -n 100 --no-pager
+sudo systemctl status gas-el-volcan-api --no-pager
+sudo journalctl -u gas-el-volcan-api -n 100 --no-pager
 sudo docker compose --env-file /etc/gas-el-volcan/mysql.env \
   -f /opt/gas-el-volcan/deploy/mysql-compose.yml ps
 sudo docker logs --tail 100 gas-el-volcan-mysql
@@ -547,6 +548,6 @@ tailscale funnel status
 - [ ] Registro sin RUN, login, carrito, checkout y pedido probados.
 - [ ] Sesión sobrevive a recarga.
 - [ ] Respaldo de base creado y restauración probada en base separada.
-- [ ] Reinicio del notebook probado.
+- [ ] Reinicio del servidor probado.
 - [ ] Sin secretos en el repositorio.
 - [ ] Apagado/encendido remoto por celular/PC **fuera de alcance** por ahora.

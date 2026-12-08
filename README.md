@@ -10,7 +10,7 @@ La documentación de los cambios por fase está en [`docs/`](docs/README.md).
 
 1. Tener Java 17 o Java 21, Maven 3.9+ y MySQL 8.4. La forma recomendada en
    este repositorio es MySQL en Docker; también puedes usar una instancia
-   nativa. Para el despliegue completo en el notebook, sigue
+   nativa. Para el despliegue completo en un servidor, sigue
    [`docs/despliegue-backend.md`](docs/despliegue-backend.md).
 
 2. Preparar MySQL:
@@ -67,7 +67,7 @@ La documentación de los cambios por fase está en [`docs/`](docs/README.md).
    usa el **access token** devuelto por `/api/v1/auth/login` (Bearer JWT). La
    documentación describe también las rutas públicas.
 
-### Despliegue en el notebook
+### Despliegue en un servidor
 
 El runbook [`docs/despliegue-backend.md`](docs/despliegue-backend.md) cubre el
 despliegue completo: MySQL 8.4 en Docker, backend con systemd, Tailscale Funnel
@@ -273,10 +273,12 @@ src/main/java/cl/duoc/gaselvolcan/
 │   └── UserRepository.java
 └── services/
     ├── AuthenticationService.java
+    ├── ClientIpResolver.java
     ├── ContactService.java
     ├── LoginRateLimiter.java
     ├── OrderService.java
     ├── ProductService.java
+    ├── RequestRateLimiter.java
     └── UserService.java
 
 src/main/resources/
@@ -301,7 +303,7 @@ src/main/resources/
   `start-mysql.sh` para levantar la base en Docker.
 - `scripts/windows/`: utilidades PowerShell para generar el secreto y cargar
   `.env` en Windows.
-- `docs/despliegue-backend.md`: runbook de operación en el notebook.
+- `docs/despliegue-backend.md`: runbook de operación en un servidor.
 
 `GasElVolcanApplication` permanece en `cl.duoc.gaselvolcan` para que Spring Boot
 descubra los componentes de todos los subpaquetes.
