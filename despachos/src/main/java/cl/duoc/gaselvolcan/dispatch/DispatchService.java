@@ -1,5 +1,7 @@
 package cl.duoc.gaselvolcan.dispatch;
 
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -24,9 +26,10 @@ public class DispatchService {
          @Value("${app.main-api-base}") String mainBase,
          @Value("${app.dispatch-internal-token}") String internalToken) {
         this.repository = repository;
-        this.main = RestClient.builder()
-            .requestFactory(new JdkClientHttpRequestFactory())
-            .baseUrl(mainBase).build();
+        var httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+        var requests = new JdkClientHttpRequestFactory(httpClient);
+        requests.setReadTimeout(Duration.ofSeconds(8));
+        this.main = RestClient.builder().requestFactory(requests).baseUrl(mainBase).build();
         this.internalToken = internalToken;
     }
     public void requireActiveAccount(String token) {
@@ -34,6 +37,8 @@ public class DispatchService {
             main.get().uri("/api/v1/auth/me")
                 .header("Authorization", bearer(token)).retrieve().toBodilessEntity();
         } catch (RestClientResponseException ex) {
+            if (ex.getStatusCode().is5xxServerError())
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No se pudo verificar la cuenta");
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sesión o permisos ya no válidos");
         } catch (org.springframework.web.client.ResourceAccessException ex) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No se pudo verificar la cuenta");
@@ -102,47 +107,53 @@ public class DispatchService {
     public DispatchModels.DeliveryView updateLocation(Long id, DispatchModels.Location coords, String email) {
         DeliveryEntity d = assignedTo(id, email);
         if ("ENTREGADO".equals(d.status)) throw new ResponseStatusException(HttpStatus.CONFLICT, "Entrega ya finalizada");
-        d.driverLatitude = coords.latitude(); d.driverLongitude = coords.longitude();
-        d.locationUpdatedAt = Instant.now(); d.updatedAt = Instant.now();
+        Instant now = Instant.now();
+        d.driverLatitude = coords.latitude();
+        d.driverLongitude = coords.longitude();
+        d.locationUpdatedAt = now;
+        d.updatedAt = now;
         return DispatchModels.DeliveryView.of(d);
     }
     @Transactional
     public DispatchModels.DeliveryView changeStatus(Long id, DispatchModels.Status status, String email,
                                                       String token, boolean operator) {
         DeliveryEntity d = operator
-            ? repository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND))
+            ? repository.lockById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND))
             : assignedTo(id, email);
         String target = status.status().trim().toUpperCase(Locale.ROOT);
         boolean next = ("ASIGNADO".equals(d.status) && "EN_CAMINO".equals(target)) ||
                        ("EN_CAMINO".equals(d.status) && "ENTREGADO".equals(target));
+        if (target.equals(d.status)) return DispatchModels.DeliveryView.of(d);
         if (!next) throw new ResponseStatusException(HttpStatus.CONFLICT, "Transición de estado inválida");
         if ("ENTREGADO".equals(target) && !status.paymentConfirmed())
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debes confirmar la recepción del pago");
         syncOrder(d.orderId, target, token);
-        d.status = target; d.updatedAt = Instant.now();
-        if ("ENTREGADO".equals(target)) { d.deliveredAt = Instant.now(); d.paymentRegisteredAt = Instant.now(); }
+        Instant now = Instant.now();
+        d.status = target;
+        d.updatedAt = now;
+        if ("ENTREGADO".equals(target)) {
+            d.deliveredAt = now;
+            d.paymentRegisteredAt = now;
+        }
         return DispatchModels.DeliveryView.of(d);
     }
     private DeliveryEntity assignedTo(Long id, String email) {
-        DeliveryEntity d = repository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        DeliveryEntity d = repository.lockById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (!d.driverEmail.equalsIgnoreCase(email))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Pedido no asignado al repartidor");
         return d;
     }
     @Transactional(readOnly = true)
     public DispatchModels.DeliveryView tracking(Long orderId, String email, List<String> roles, String token) {
-        DeliveryEntity d = repository.findByOrderId(orderId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sin despacho asignado"));
+        boolean customer = roles.contains("ROLE_CLIENTE");
+        if (customer) order(orderId, token);
+
+        DeliveryEntity delivery = repository.findByOrderId(orderId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sin despacho asignado"));
+        if (customer) return DispatchModels.DeliveryView.forCustomer(delivery);
         if (roles.contains("ROLE_ADMIN") || roles.contains("ROLE_OPERADORA") ||
-            (roles.contains("ROLE_REPARTIDOR") && d.driverEmail.equalsIgnoreCase(email)))
-            return DispatchModels.DeliveryView.of(d);
-        if (roles.contains("ROLE_CLIENTE")) {
-            try { var mine = main.get().uri("/api/v1/orders/mine")
-                .header("Authorization", bearer(token)).retrieve().body(DispatchModels.OrderInfo[].class);
-                if (mine != null && Arrays.stream(mine).anyMatch(o -> orderId.equals(o.id())))
-                    return DispatchModels.DeliveryView.of(d);
-            } catch (RestClientResponseException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN); }
-            catch (org.springframework.web.client.ResourceAccessException ex) { throw new ResponseStatusException(HttpStatus.BAD_GATEWAY); }
-        }
+            (roles.contains("ROLE_REPARTIDOR") && delivery.driverEmail.equalsIgnoreCase(email)))
+            return DispatchModels.DeliveryView.of(delivery);
         throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes permiso para ver este despacho");
     }
 }

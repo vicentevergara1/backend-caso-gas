@@ -43,10 +43,6 @@ class DispatchServiceTest {
             respond(request, 200, """
                 {"id":42,"email":"cliente@test.cl","address":"Av. Central 100",
                  "commune":"Santiago","total":16000,"paymentMethod":"cash"}"""));
-        principal.createContext("/api/v1/orders/mine", request ->
-            respond(request, 200, """
-                [{"id":42,"email":"cliente@test.cl","address":"Av. Central 100",
-                  "commune":"Santiago","total":16000,"paymentMethod":"cash"}]"""));
         principal.createContext("/api/v1/staff/drivers", request ->
             respond(request, 200, """
                 [{"id":5,"email":"repartidor@test.cl","role":"REPARTIDOR","enabled":true}]"""));
@@ -98,7 +94,7 @@ class DispatchServiceTest {
     @Test
     void estadoPasaDeAsignadoAEnCaminoYSincronizaConBackendPrincipal() {
         DeliveryEntity d = delivery();
-        when(deliveries.findById(7L)).thenReturn(Optional.of(d));
+        when(deliveries.lockById(7L)).thenReturn(Optional.of(d));
 
         DispatchModels.DeliveryView result = service.changeStatus(7L,
             new DispatchModels.Status("EN_CAMINO", false), "operadora@test.cl", "jwt-de-prueba", true);
@@ -110,7 +106,7 @@ class DispatchServiceTest {
 
     @Test
     void noPermiteEntregarSinPasarPorEnCamino() {
-        when(deliveries.findById(7L)).thenReturn(Optional.of(delivery()));
+        when(deliveries.lockById(7L)).thenReturn(Optional.of(delivery()));
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
             () -> service.changeStatus(7L, new DispatchModels.Status("ENTREGADO", true),
                 "operadora@test.cl", "jwt-de-prueba", true));
@@ -122,7 +118,7 @@ class DispatchServiceTest {
     void confirmaElPagoAntesDeMarcarEntregado() {
         DeliveryEntity d = delivery();
         d.status = "EN_CAMINO";
-        when(deliveries.findById(7L)).thenReturn(Optional.of(d));
+        when(deliveries.lockById(7L)).thenReturn(Optional.of(d));
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
             () -> service.changeStatus(7L, new DispatchModels.Status("ENTREGADO", false),
@@ -134,7 +130,7 @@ class DispatchServiceTest {
     @Test
     void repartidorPuedeActualizarSuUbicacionPeroNoLaDeOtro() {
         DeliveryEntity d = delivery();
-        when(deliveries.findById(7L)).thenReturn(Optional.of(d));
+        when(deliveries.lockById(7L)).thenReturn(Optional.of(d));
 
         DispatchModels.DeliveryView result = service.updateLocation(7L,
             new DispatchModels.Location(-33.451, -70.651), "repartidor@test.cl");
@@ -153,6 +149,15 @@ class DispatchServiceTest {
         DispatchModels.DeliveryView result = service.tracking(42L, "cliente@test.cl",
             List.of("ROLE_CLIENTE"), "jwt-de-prueba");
         assertEquals(42L, result.orderId());
+        assertNull(result.driverEmail());
+    }
+
+    @Test
+    void elClienteNoConsultaDespachoDeUnPedidoAjeno() {
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+            () -> service.tracking(43L, "cliente@test.cl", List.of("ROLE_CLIENTE"), "jwt-de-prueba"));
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
+        verifyNoInteractions(deliveries);
     }
 
     private DeliveryEntity delivery() {

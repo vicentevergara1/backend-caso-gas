@@ -1,5 +1,7 @@
 # Gas El Volcán — Diagnóstico del backend en EC2 (sin cambios destructivos)
 
+Registro histórico. Para la configuración y los pasos vigentes, consulta [despliegue/README.md](../despliegue/README.md).
+
 ## Estado documentado antes del ZIP
 
 - Spring Boot en EC2 respondió `HTTP 200` para `/api/v1/products` desde localhost:8080.

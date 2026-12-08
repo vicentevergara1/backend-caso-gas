@@ -9,6 +9,7 @@ import cl.duoc.gaselvolcan.repository.OrderRepository;
 import cl.duoc.gaselvolcan.repository.ProductRepository;
 import cl.duoc.gaselvolcan.repository.UserRepository;
 
+import java.util.Comparator;
 import java.util.HashSet;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -40,11 +41,12 @@ public class OrderService {
         order.customerName = request.name().trim(); order.phone = request.phone().trim();
         order.email = request.email().trim(); order.address = request.address().trim();
         order.commune = request.commune().trim(); order.paymentMethod = request.paymentMethod();
-        if (request.items().size() > 50)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Demasiados productos en el pedido");
+        int digits = order.phone.replaceAll("\\D", "").length();
+        if (digits < 8 || digits > 12)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ingresa un teléfono de 8 a 12 dígitos");
         Set<String> used = new HashSet<>();
         int total = 0;
-        for (ApiModels.CartLine line : request.items()) {
+        for (ApiModels.CartLine line : request.items().stream().sorted(Comparator.comparing(ApiModels.CartLine::id)).toList()) {
             if (!used.add(line.id()))
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Producto repetido en el pedido");
             Product product = products.lockById(line.id())
@@ -67,8 +69,11 @@ public class OrderService {
         return orders.findAllByOrderByCreatedAtDesc().stream().map(ApiModels.OrderView::from).toList();
     }
     @Transactional(readOnly = true)
-    public ApiModels.OrderView one(Long id) {
-        return ApiModels.OrderView.from(orders.findById(id)
+    public ApiModels.OrderView one(Long id, String customerEmail) {
+        var order = customerEmail == null
+            ? orders.findById(id)
+            : orders.findByIdAndUserId(id, findUser(customerEmail).id);
+        return ApiModels.OrderView.from(order
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido inexistente")));
     }
     @Transactional(readOnly = true)
@@ -88,8 +93,17 @@ public class OrderService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Operación no permitida");
         if (!Set.of("ASIGNADO", "EN_CAMINO", "ENTREGADO").contains(status))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Estado de despacho inválido");
-        OrderEntity order = orders.findById(id)
+        OrderEntity order = orders.lockById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido inexistente"));
+        if (status.equals(order.status)) return ApiModels.OrderView.from(order);
+        String expected = switch (order.status) {
+            case "PENDIENTE" -> "ASIGNADO";
+            case "ASIGNADO" -> "EN_CAMINO";
+            case "EN_CAMINO" -> "ENTREGADO";
+            default -> "";
+        };
+        if (!expected.equals(status))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Transición de estado inválida");
         order.status = status;
         return ApiModels.OrderView.from(order);
     }

@@ -62,7 +62,8 @@ public class AuthController {
             .header(HttpHeaders.CACHE_CONTROL, "no-store").body(tokens.response());
     }
     private String cookie(String value, Duration duration) {
-        return ResponseCookie.from(COOKIE_NAME, value).httpOnly(true).secure(secureCookie)
+        String cookie = ResponseCookie.from(COOKIE_NAME, value).httpOnly(true).secure(secureCookie)
             .sameSite(sameSite).path("/api/v1/auth").maxAge(duration).build().toString();
+        return secureCookie && "None".equalsIgnoreCase(sameSite) ? cookie + "; Partitioned" : cookie;
     }
 }

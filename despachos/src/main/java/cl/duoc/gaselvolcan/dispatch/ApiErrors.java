@@ -1,6 +1,8 @@
 package cl.duoc.gaselvolcan.dispatch;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -19,5 +21,16 @@ public class ApiErrors {
         String message = exception.getBindingResult().getFieldErrors().stream().findFirst()
             .map(e -> e.getField() + ": " + e.getDefaultMessage()).orElse("Datos inválidos");
         return ResponseEntity.badRequest().body(new DispatchModels.ErrorInfo(message));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<DispatchModels.ErrorInfo> unreadable() {
+        return ResponseEntity.badRequest().body(new DispatchModels.ErrorInfo("El cuerpo de la solicitud no es válido"));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<DispatchModels.ErrorInfo> conflict() {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(new DispatchModels.ErrorInfo("La operación entra en conflicto con un registro existente"));
     }
 }
