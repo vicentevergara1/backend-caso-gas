@@ -1,20 +1,18 @@
-# Gas El Volcán — Backend del Examen Final Transversal
+# Gas El Volcán · Backend
 
-Proyecto académico **DSY1104 · Desarrollo Fullstack II · Duoc UC**.
-
-Esta versión incluye **dos proyectos Spring Boot independientes**, organizados en un solo repositorio:
+Proyecto de DSY1104, Desarrollo Fullstack II. El servicio principal recibe los pedidos de la tienda. El segundo asigna repartos y registra el estado de las entregas. Los dos corren por separado con Spring Boot.
 
 | Carpeta | Función | Puerto |
 | --- | --- | --- |
-| Raíz: `pom.xml` + `src/` | Autenticación, productos, categorías, usuarios, pedidos | 8080 |
+| `pom.xml` y `src/` en la raíz | Autenticación, productos, categorías, usuarios, pedidos | 8080 |
 | `despachos/` | Repartidores, asignación, GPS, estados y seguimiento | 8081 |
 | `despliegue/` | Plantillas de Caddy, MariaDB y diagnóstico EC2 | — |
 
-El **frontend React** está en el repositorio [CASO-GAS](https://github.com/vicentevergara1/CASO-GAS).
+La tienda React vive en el repositorio del frontend. [CASO-GAS](https://github.com/vicentevergara1/CASO-GAS)
 
 ## Defensa con datos locales
 
-Necesitas Docker con Compose 2.24.4 o posterior y Node.js 22 LTS. Con Docker iniciado, ejecuta estos comandos desde la raíz del backend.
+Abre Docker y una terminal en esta carpeta. Se requiere Compose 2.24.4 o posterior y Node.js 22 LTS.
 
 ~~~bash
 node scripts/preparar-defensa.mjs
@@ -22,9 +20,9 @@ docker compose -p gas-volcan-defensa --env-file .env.defensa up -d --build
 docker compose -p gas-volcan-defensa --env-file .env.defensa ps
 ~~~
 
-El primer arranque descarga las imágenes, compila los servicios y crea los esquemas MariaDB gas_el_volcan y gas_despachos. El backend carga el catálogo y crea la cuenta de administración. Consulta ADMIN_EMAIL y ADMIN_PASSWORD en .env.defensa. Los pedidos y cambios de inventario se conservan en el volumen del proyecto.
+La primera vez, Docker descarga las imágenes y compila los servicios. MariaDB crea `gas_el_volcan` y `gas_despachos`. El catálogo inicial y la cuenta de administrador se cargan al arrancar. Lee `ADMIN_EMAIL` y `ADMIN_PASSWORD` en `.env.defensa`. Los pedidos y el stock quedan guardados en el volumen de MariaDB.
 
-Arranca React con las [instrucciones del frontend](https://github.com/vicentevergara1/CASO-GAS#defensa-con-datos-locales). Usa localhost en el navegador y en ambas URLs de API para que el origen y la cookie de renovación coincidan.
+Usa `localhost` en el navegador y en las dos URLs de la API para que funcionen CORS y la cookie de sesión. [Arranque de React](https://github.com/vicentevergara1/CASO-GAS#defensa-con-datos-locales)
 
 | Servicio | Dirección local |
 |---|---|
@@ -32,21 +30,21 @@ Arranca React con las [instrucciones del frontend](https://github.com/vicentever
 | Swagger principal | [localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html) |
 | Swagger despachos | [localhost:8081/swagger-ui/index.html](http://localhost:8081/swagger-ui/index.html) |
 
-Cuando carguen los dos Swagger, ingresa a React como administrador y crea cuentas de operadora y repartidor en **Usuarios**. Registra un cliente desde **Crear cuenta** para recorrer el pedido con datos de ensayo.
+Cuando abran los dos Swagger, entra a la tienda como administrador. En **Usuarios**, crea una cuenta para la operadora y otra para el repartidor. Registra un cliente desde **Crear cuenta** y usa esas tres cuentas para probar el pedido.
 
-Para detener el entorno y conservar sus datos, usa el siguiente comando.
+Detén los servicios con `stop`. Los datos quedan en MariaDB.
 
 ~~~bash
 docker compose -p gas-volcan-defensa --env-file .env.defensa stop
 ~~~
 
-Si un puerto de API está ocupado, agrega BACKEND_HOST_PORT o DISPATCH_HOST_PORT a .env.defensa y usa el mismo puerto en la configuración local del frontend.
+Si un puerto está ocupado, define `BACKEND_HOST_PORT` o `DISPATCH_HOST_PORT` en `.env.defensa` y ajusta esa URL en el frontend.
 
 ### Iniciar con los JAR compilados
 
 Puedes preparar ambos JAR antes de la defensa. Si usas Java 17 y Maven, ejecuta `mvn -B -f pom.xml verify` y `mvn -B -f despachos/pom.xml verify`. Si usas [GitHub Actions](https://github.com/vicentevergara1/backend-caso-gas/actions/workflows/backend-ci.yml), descarga los artefactos del commit entregado y extrae `jar-principal` en `target/` y `jar-despachos` en `despachos/target/`. Los nombres esperados son `gas-el-volcan-api-1.0.0.jar` y `gas-volcan-despachos-1.0.0.jar`, respectivamente.
 
-Con los dos archivos y .env.defensa preparados, arranca sobre las imágenes de ejecución.
+Con los JAR en sus carpetas y `.env.defensa` listo, ejecuta el siguiente comando.
 
 ~~~bash
 docker compose -f docker-compose.yml -f compose.jars.yml -p gas-volcan-defensa --env-file .env.defensa up -d --no-build
@@ -61,18 +59,18 @@ React (localhost:5173)
                        └─ REST interno → Spring Boot principal (backend:8080)
 ~~~
 
-Cada proyecto tiene su propio `pom.xml`, clase `Application`, controladores, configuración de seguridad, modelos y base de datos. Cada aplicación expone su propia API y se ejecuta en un proceso independiente.
+Cada servicio tiene su propio `pom.xml`, su clase de arranque y su API. El principal guarda los pedidos y el inventario. Despachos guarda la asignación, las coordenadas y la confirmación del pago.
 
-## Responsabilidades
+## Dónde está el código
 
-- `controller/`: recibe las rutas y los métodos HTTP.
-- `services/`: valida operaciones y ejecuta la lógica de negocio.
-- `repository/`: consultas y persistencia mediante Spring Data JPA.
-- `model/`: entidades relacionadas con tablas de base de datos.
-- `dto/`: datos que entran o salen de la API y sus validaciones.
-- `config/SecurityConfig.java`: JWT, roles, CORS y accesos permitidos.
-- `config/OpenApiConfig.java`: documentación Swagger.
-- `despachos/src/main/java/.../dispatch/`: estados de entregas, coordenadas y comunicación entre servicios.
+- `controller/` recibe las peticiones HTTP.
+- `services/` aplica las reglas del negocio, como el descuento de stock.
+- `repository/` consulta y guarda datos con Spring Data JPA.
+- `model/` contiene las entidades que corresponden a las tablas.
+- `dto/` define los datos de entrada y salida y las validaciones.
+- `config/SecurityConfig.java` define JWT, roles y CORS.
+- `config/OpenApiConfig.java` configura Swagger.
+- `despachos/src/main/java/.../dispatch/` maneja las entregas, el GPS y las llamadas al servicio principal.
 
 ## Seguridad y endpoints
 
@@ -97,15 +95,13 @@ Cada proyecto tiene su propio `pom.xml`, clase `Application`, controladores, con
 | Actualizar estado | `PATCH /api/v1/deliveries/{id}/status` | REPARTIDOR asignado, OPERADORA o ADMIN |
 | Seguimiento | `GET /api/v1/deliveries/order/{orderId}` | Usuario autorizado |
 
-Los roles usados en esta implementación son `ADMIN`, `OPERADORA`, `REPARTIDOR`, `CLIENTE` y `VENDEDOR`; el código de seguridad usa sus autoridades `ROLE_...`.
+Los perfiles son `ADMIN`, `OPERADORA`, `REPARTIDOR`, `CLIENTE` y `VENDEDOR`. Spring Security los maneja como autoridades con el prefijo `ROLE_`.
 
-Los JWT de acceso expiran tras 15 minutos. El token de renovación se entrega en una cookie `HttpOnly` (particionada en configuración HTTPS entre sitios), rota en cada renovación y tiene una duración máxima de 7 días. Las contraseñas se almacenan mediante BCrypt. El pago en efectivo contra entrega se registra en el flujo de despacho.
+El JWT de acceso dura 15 minutos. La cookie `HttpOnly` de renovación dura hasta siete días y cambia cada vez que se usa. Entre sitios publicados por HTTPS, esa cookie se configura como particionada. Las contraseñas se guardan con BCrypt.
 
-## Cómo probar en Windows
+## Pruebas
 
-Requisitos: Java 17 o 21, Maven 3.9+, y dos terminales cuando se ejecuten ambos proyectos.
-
-Desde la raíz del repositorio, en PowerShell:
+Con Java 17 o 21 y Maven 3.9+, ejecuta estos comandos desde la raíz del backend.
 
 ```powershell
 mvn -f pom.xml test
@@ -114,27 +110,27 @@ mvn -f pom.xml package
 mvn -f despachos/pom.xml package
 ```
 
-Las pruebas Maven usan **H2** en memoria. GitHub Actions ejecuta ambas suites y genera dos JAR. Las pruebas de despachos incluyen autorizaciones, estados, GPS y comunicación HTTP simulada con el principal. La demostración local usa MariaDB persistente.
+Maven usa H2 en memoria para las pruebas. Los casos de despachos cubren permisos, estados y GPS, con respuestas simuladas del principal. GitHub Actions ejecuta las dos suites y genera los JAR. La tienda local usa MariaDB.
 
-Para ejecutar los servicios de manera local hace falta configurar variables de entorno reales, como `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET_BASE64`, `FRONTEND_ORIGIN`, `DISPATCH_DB_URL`, `MAIN_API_BASE` y `DISPATCH_INTERNAL_TOKEN`. Revisar las plantillas `despliegue/backend.env.example` y `despliegue/dispatch.env.example`.
+Si levantas los procesos fuera de Compose, usa las plantillas para definir la conexión a MariaDB, el origen del frontend y la URL interna del principal. [Principal](despliegue/backend.env.example) · [Despachos](despliegue/dispatch.env.example)
 
-**Nunca subas contraseñas, archivos de entorno reales o el secreto JWT a GitHub.** Ambos servicios deben compartir el mismo `JWT_SECRET_BASE64` para que despachos valide los tokens emitidos por el principal.
+Guarda las credenciales y los archivos de entorno fuera de Git. Los dos servicios comparten `JWT_SECRET_BASE64` para validar los JWT del principal.
 
 ## Swagger para la defensa
 
-- Backend principal: `http://localhost:8080/swagger-ui/index.html`
-- Despachos: `http://localhost:8081/swagger-ui/index.html`
+- [Swagger del principal](http://localhost:8080/swagger-ui/index.html)
+- [Swagger de despachos](http://localhost:8081/swagger-ui/index.html)
 
-Por seguridad, Swagger no es público por defecto (`APP_PUBLIC_DOCS=false`). Para visualizarlo **solo durante una demostración local**, puedes iniciar la aplicación con `APP_PUBLIC_DOCS=true`; esto habilita la interfaz Swagger sin exponer claves. No actives esa opción permanentemente en EC2 pública. Los endpoints protegidos siguen necesitando JWT en el botón **Authorize** de Swagger.
+El generador local activa `APP_PUBLIC_DOCS=true` para abrir Swagger. Usa **Authorize** con un JWT para probar las rutas protegidas. En la configuración pública, usa `APP_PUBLIC_DOCS=false`.
 
 ## Referencia del despliegue en AWS
 
 Las configuraciones de despliegue están en [despliegue/](despliegue/). El ejemplo de Caddy publica despachos bajo `/dispatch` y usa `100.48.150.111.nip.io` como host.
 
-**Un `git push` no instala un nuevo JAR en EC2.** Antes de reemplazar el servicio actual, respalda MariaDB, los JAR, el Caddyfile y los archivos de entorno. No ejecutes un nuevo MySQL/Docker sobre la base que ya está operativa sin un plan de migración.
+Publicar un commit en GitHub y actualizar un JAR en EC2 son pasos separados. Antes de actualizar la instancia, respalda MariaDB, los JAR, el Caddyfile y la configuración. Para cambiar el motor o mover la base, prepara una migración.
 
 ## Diferencias entre las fuentes del examen
 
-El Anexo 1 general incorpora validaciones y roles de ejemplo para la tienda, pero el caso específico **Gas El Volcán — Forma C** incluye roles de repartidor y operadora, acceso protegido y seguimiento. Algunas validaciones históricas no están alineadas entre sí: precio desde 0 o con decimales frente al precio entero positivo de la implementación, campos opcionales y reglas de correo/contraseña. No es correcto declarar esos apartados cumplidos sin resolver la contradicción con el profesor; cambiar tipos de datos de la base sin migración puede romper pedidos existentes.
+Forma C exige proteger el catálogo e incluir los perfiles de operadora y repartidor. El ERS explica cómo se aplicó esa regla y cómo se manejan los campos, las contraseñas y los precios. [Diferencias con el Anexo 1](https://github.com/vicentevergara1/CASO-GAS/blob/main/docs/entrega/ERS.md#diferencias-entre-documentos)
 
 [Evidencia de la defensa local y entregables](https://github.com/vicentevergara1/CASO-GAS/tree/main/docs/entrega)
