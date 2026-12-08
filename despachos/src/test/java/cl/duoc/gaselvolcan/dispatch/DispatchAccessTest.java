@@ -27,9 +27,14 @@ class DispatchAccessTest {
     }
 
     @Test
-    void anonymousCannotReadDeliveries() throws Exception {
+    void readingDeliveriesNeedsValidAuthentication() throws Exception {
         http.perform(get("/api/v1/deliveries"))
-            .andExpect(status().isUnauthorized());
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.error").value("Autenticación necesaria"));
+        http.perform(get("/api/v1/deliveries").header("Authorization", "Bearer token-invalido"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(header().exists("WWW-Authenticate"))
+            .andExpect(jsonPath("$.error").value("Autenticación necesaria"));
     }
 
     @Test
