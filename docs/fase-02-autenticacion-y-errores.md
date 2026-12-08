@@ -34,13 +34,18 @@ Estado: completada. Fecha: 2026-12-05.
   `NoResourceFoundException` y `HttpRequestMethodNotSupportedException`.
 - `SecurityConfig` devuelve JSON en `401`/`403` de Spring Security.
 - `OriginCheckFilter` rechaza orígenes no configurados con `403` JSON antes de
-  que `CorsFilter` responda texto plano.
-- `POST /auth/refresh` y `/auth/logout` quedan cubiertos por la validación de
-  `Origin`; el mismo origen del backend está permitido para no romper Swagger
-  local.
+  que `CorsFilter` responda texto plano. Si falta `Origin`, valida `Referer`.
+- `POST /auth/refresh` y `/auth/logout` exigen un `Origin` o `Referer`
+  confiable; sin él responden `403 Origen requerido`. Los métodos inseguros con
+  `Sec-Fetch-Site: cross-site` se rechazan.
 - Login: 5 intentos fallidos por correo + IP en 15 minutos; el sexto devuelve
-  `429`. El contador se limpia al autenticar correctamente y se poda para no
-  crecer sin límite.
+  `429`. La IP se resuelve con forwarded headers para no usar la IP del proxy.
+  El contador se limpia al autenticar correctamente y se poda para no crecer sin
+  límite.
+- Registro: 5 intentos por IP cada hora; al superar el límite devuelve `429`.
+  `PublicRateLimitFilter` aplica el límite antes de la validación del cuerpo,
+  así que los intentos inválidos también cuentan. El límite es en memoria y por
+  instancia.
 - Refresh: se eliminan sesiones vencidas y se conservan como máximo 10 por
   usuario; al superar el tope se eliminan las más antiguas.
 - `GET /auth/me` con un JWT válido de un usuario inexistente devuelve
@@ -58,16 +63,23 @@ Estado: completada. Fecha: 2026-12-05.
 - `src/main/java/cl/duoc/gaselvolcan/controller/AuthController.java`
 - `src/main/java/cl/duoc/gaselvolcan/services/AuthenticationService.java`
 - `src/main/java/cl/duoc/gaselvolcan/services/LoginRateLimiter.java`
+- `src/main/java/cl/duoc/gaselvolcan/services/RequestRateLimiter.java`
+- `src/main/java/cl/duoc/gaselvolcan/services/ClientIpResolver.java`
 - `src/main/java/cl/duoc/gaselvolcan/config/SecurityConfig.java`
 - `src/main/java/cl/duoc/gaselvolcan/config/OriginCheckFilter.java`
+- `src/main/java/cl/duoc/gaselvolcan/config/PublicRateLimitFilter.java`
 - `src/main/java/cl/duoc/gaselvolcan/exception/ApiErrors.java`
 - `src/main/java/cl/duoc/gaselvolcan/repository/RefreshSessionRepository.java`
 
 ## Pruebas
 
 - `AuthFlowIntegrationTest`: rotación de refresh, rechazo del token anterior,
-  logout, origen no permitido, usuario eliminado, rate limit, tope de sesiones,
-  duplicados de correo/RUN y perfil sin campo `name`.
+  logout, origen no permitido, refresh sin `Origin`, `Referer` válido,
+  `Sec-Fetch-Site` cruzado, usuario eliminado, rate limit de login con
+  `X-Forwarded-For`, tope de sesiones, duplicados de correo/RUN y perfil sin
+  campo `name`.
+- `RateLimitIntegrationTest`: límites de registro y contacto por IP, incluidos
+  los intentos con datos inválidos.
 - `AuthenticationServiceTest`: carrera de registro con
   `DataIntegrityViolationException`.
 - `ApiIntegrationTest`: dominios, contraseña, RUN opcional/validación y errores uniformes.
@@ -77,8 +89,8 @@ Estado: completada. Fecha: 2026-12-05.
 ## Evidencia
 
 ```text
-mvn -B -Dtest='!MySqlFlywayIntegrationTest' test
-Tests run: 48, Failures: 0, Errors: 0, Skipped: 0
+mvn -B test
+Tests run: 71, Failures: 0, Errors: 0, Skipped: 0
 
 mvn -B spotbugs:check
 BUILD SUCCESS

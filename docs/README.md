@@ -60,6 +60,6 @@ mvn -B spotbugs:check       # análisis estático
 mvn -B verify               # empaquetado y pruebas
 ```
 
-Resultado local al cierre: **64 pruebas, 0 fallos** (63 H2 + 1 MySQL real),
+Resultado local al cierre: **71 pruebas, 0 fallos** (70 H2 + 1 MySQL real),
 SpotBugs sin hallazgos y Flyway validado sobre MySQL 8.4 tanto en base vacía
 como en una base con el esquema anterior.

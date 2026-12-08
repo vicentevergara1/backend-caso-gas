@@ -247,6 +247,11 @@ FRONTEND_ORIGIN=https://vicentevergara1.github.io
 COOKIE_SECURE=true
 COOKIE_SAME_SITE=None
 
+CONTACT_RATE_LIMIT_MAX=5
+CONTACT_RATE_LIMIT_WINDOW=PT15M
+REGISTER_RATE_LIMIT_MAX=5
+REGISTER_RATE_LIMIT_WINDOW=PT1H
+
 ADMIN_EMAIL=<correo-admin>
 ADMIN_PASSWORD=<contraseña-admin-4-a-10>
 SELLER_EMAIL=<correo-vendedor>
@@ -263,6 +268,9 @@ Notas críticas:
 - Si ya existe un admin, el seed no lo reemplaza.
 - `JWT_SECRET_BASE64` debe ser distinto de cualquier otro servicio y de al menos
   32 bytes aleatorios.
+- Los límites de registro y contacto son por IP y viven en memoria. Varios
+  dispositivos detrás de una misma red pública comparten cupo; ajusta
+  `REGISTER_RATE_LIMIT_MAX` o `CONTACT_RATE_LIMIT_MAX` si la demo lo necesita.
 - No copiar estas variables al repositorio ni a la documentación.
 
 Ajustar permisos:

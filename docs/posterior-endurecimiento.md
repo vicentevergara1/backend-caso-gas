@@ -1,7 +1,7 @@
 # Posterior — Endurecimiento y operación
 
 Estado: implementado lo aplicable al repositorio; el despliegue real requiere
-configuración del entorno. Fecha: 2026-12-05.
+configuración del entorno. Fecha: 2026-12-08.
 
 ## B-15 — Endurecimiento de producción
 
@@ -13,6 +13,11 @@ configuración del entorno. Fecha: 2026-12-05.
 - `OriginCheckFilter` responde `403 { "error": "Origen no permitido" }` para
   cualquier `Origin` no configurado, antes de que `CorsFilter` escriba texto
   plano.
+- Si falta `Origin`, los métodos inseguros validan `Referer`. Un
+  `Sec-Fetch-Site: cross-site` sin origen confiable también se rechaza.
+- `POST /api/v1/auth/refresh` y `/api/v1/auth/logout` exigen un `Origin` o
+  `Referer` confiable; sin él responden
+  `403 { "error": "Origen requerido" }`.
 
 ### Cookies, CSRF y cabeceras
 
@@ -20,13 +25,15 @@ configuración del entorno. Fecha: 2026-12-05.
   `SameSite` configurable.
 - `COOKIE_SECURE` sigue siendo configurable para desarrollo local; el perfil
   `prod` exige `true`.
-- `refresh` y `logout` quedan cubiertos por el filtro global de `Origin`; se
-  permite el mismo origen del backend para no romper Swagger local.
+- `refresh` y `logout` quedan cubiertos por el filtro global de `Origin` y
+  `Referer`; se permite el mismo origen del backend para no romper Swagger
+  local.
 - Se envía HSTS (`max-age=31536000`, `includeSubDomains`) por Spring Security.
   El navegador solo lo respeta sobre HTTPS.
-- CSRF sigue deshabilitado; la mitigación es `SameSite` + validación de
-  `Origin` + cookie `HttpOnly`. Si el frontend y el backend quedan en sitios
-  distintos, usar `SameSite=None`, `Secure=true` y HTTPS.
+- CSRF sigue deshabilitado; no se agregó token `X-XSRF-TOKEN` porque el
+  frontend no lo envía. La mitigación es `SameSite` + validación estricta de
+  `Origin`/`Referer` + cookie `HttpOnly`. Si el frontend y el backend quedan en
+  sitios distintos, usar `SameSite=None`, `Secure=true` y HTTPS.
 
 ### Swagger
 
@@ -57,17 +64,34 @@ FRONTEND_ORIGIN=https://tu-dominio-frontend
 COOKIE_SECURE=true
 COOKIE_SAME_SITE=None
 SERVER_ADDRESS=127.0.0.1
+CONTACT_RATE_LIMIT_MAX=5
+CONTACT_RATE_LIMIT_WINDOW=PT15M
+REGISTER_RATE_LIMIT_MAX=5
+REGISTER_RATE_LIMIT_WINDOW=PT1H
 NVD_API_KEY=<clave para dependency-check en CI>
 ```
 
 No se deben subir estos valores al repositorio.
 
-## B-21 — Rate limiting de login
+## B-21 — Rate limiting de login, registro y contacto
 
-- Implementación en memoria por `correo + IP`.
-- 5 fallos en 15 minutos; el siguiente intento responde
+- Todo se implementa en memoria y por instancia.
+- La IP se obtiene de `getRemoteAddr()`, que con
+  `server.forward-headers-strategy=framework` ya refleja la IP del cliente
+  procesada por Tailscale Funnel. No se leen cabeceras sin validar.
+- Login: límite por `correo + IP`; 5 fallos en 15 minutos. El siguiente intento
+  responde
   `429 { "error": "Demasiados intentos de inicio de sesión. Intenta más tarde" }`.
-- Se limpia al autenticar correctamente.
+  Se limpia al autenticar correctamente.
+- Registro: 5 intentos por IP en 1 hora, incluidos los intentos inválidos. El
+  exceso responde `429` con
+  `Demasiados registros. Intenta más tarde`.
+- Contacto: 5 consultas por IP en 15 minutos, incluidos los intentos inválidos.
+  El exceso responde `429` con
+  `Demasiadas consultas de contacto. Intenta más tarde`.
+- Los límites de registro y contacto se ajustan con
+  `REGISTER_RATE_LIMIT_MAX`/`REGISTER_RATE_LIMIT_WINDOW` y
+  `CONTACT_RATE_LIMIT_MAX`/`CONTACT_RATE_LIMIT_WINDOW`.
 - Limitación: en un despliegue con varias instancias el límite es por instancia.
   Para producción distribuida se recomienda un almacén compartido (Redis) o un
   WAF.
@@ -103,6 +127,9 @@ No se deben subir estos valores al repositorio.
 - No hay paginación por decisión de contrato.
 - dependency-check depende de la clave NVD en CI.
 - El rate limit es local a la instancia.
+- No hay token CSRF; la protección depende de `SameSite`, `Origin`/`Referer` y
+  `Sec-Fetch-Site`. Los clientes que no envíen ninguno de esos encabezados no
+  podrán usar `refresh` ni `logout`.
 - La política de contraseñas es débil (4 a 10 caracteres); se mantiene por
   compatibilidad con el contrato v2 y queda como deuda técnica.
 - Las entidades conservan campos públicos y no usan `@Version`; es convención

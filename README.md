@@ -109,6 +109,10 @@ llamar a un endpoint directamente.
   abre sesión.
 - `POST /api/v1/auth/login`: verifica la contraseña con BCrypt y devuelve JWT de
   15 minutos. Después de 5 fallos por correo+IP en 15 minutos responde `429`.
+  La IP se toma de `getRemoteAddr()` ya procesado por forwarded headers, para no
+  agrupar a todos los clientes del proxy.
+- `POST /api/v1/auth/register`: limita a 5 registros por IP cada hora.
+- `POST /api/v1/contact`: limita a 5 consultas por IP cada 15 minutos.
 - `POST /api/v1/auth/refresh`: renueva la sesión (7 días) con cookie HttpOnly y
   rota el token de refresco almacenado como hash SHA-256. Se purgan las sesiones
   vencidas y se conservan como máximo 10 por usuario.
@@ -118,7 +122,13 @@ llamar a un endpoint directamente.
 - Validaciones: correo de máximo 100 caracteres con dominio `@duoc.cl`,
   `@profesor.duoc.cl` o `@gmail.com`; contraseña de 4 a 10 caracteres; RUN
   opcional de 7 a 9 dígitos, sin puntos ni guion, único cuando se envía.
-- `refresh` y `logout` validan el `Origin` configurado en `FRONTEND_ORIGIN`.
+- `refresh` y `logout` requieren un `Origin` o `Referer` confiable del
+  `FRONTEND_ORIGIN`; sin él responden `403 Origen requerido`. Los métodos
+  inseguros con `Sec-Fetch-Site: cross-site` se rechazan.
+- Los límites de contacto y registro se ajustan con
+  `CONTACT_RATE_LIMIT_MAX`/`CONTACT_RATE_LIMIT_WINDOW` y
+  `REGISTER_RATE_LIMIT_MAX`/`REGISTER_RATE_LIMIT_WINDOW`; son en memoria y por
+  instancia.
 - Los errores `400`, `401`, `403`, `404`, `405`, `409`, `429` y `500` usan el
   cuerpo `{ "error": "..." }`.
 
@@ -207,6 +217,7 @@ src/main/java/cl/duoc/gaselvolcan/
 │   ├── InitialData.java
 │   ├── OpenApiConfig.java
 │   ├── OriginCheckFilter.java
+│   ├── PublicRateLimitFilter.java
 │   ├── SecurityConfig.java
 │   └── StartupChecks.java
 ├── controller/
@@ -310,7 +321,7 @@ mvn spotbugs:check
 mvn verify
 ```
 
-Estado local: **64 pruebas, 0 fallos** (63 H2 + 1 MySQL), SpotBugs sin
+Estado local: **71 pruebas, 0 fallos** (70 H2 + 1 MySQL), SpotBugs sin
 hallazgos. En CI, OWASP dependency-check se ejecuta solo si existe el secret
 `NVD_API_KEY`, necesario para descargar la base de vulnerabilidades. Sin ese
 secret el paso se omite y el job muestra un aviso.

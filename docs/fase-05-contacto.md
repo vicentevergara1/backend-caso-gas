@@ -70,6 +70,10 @@ Devuelve una página de Spring con los mensajes ordenados por fecha descendente:
 - `comment`: requerido, máximo 500.
 - No se permite listar los mensajes desde la API pública.
 - El correo se normaliza a minúsculas y los textos se recortan.
+- `POST /contact` acepta 5 consultas por IP cada 15 minutos. Al superar el
+  límite responde `429`. Los límites se ajustan con `CONTACT_RATE_LIMIT_MAX` y
+  `CONTACT_RATE_LIMIT_WINDOW`; son en memoria y por instancia.
+- Los intentos inválidos también cuentan para el límite.
 
 ## Persistencia
 
@@ -99,6 +103,8 @@ Tabla `mensaje_contacto`:
 - `ContactIntegrationTest`: consulta válida, dominio inválido, comentario de 501
   caracteres, nombre vacío, listado admin, paginación, acceso anónimo y acceso
   de cliente rechazado.
+- `RateLimitIntegrationTest`: límite de contacto por IP, separación entre
+  clientes y conteo de intentos inválidos.
 
 ## Evidencia
 
