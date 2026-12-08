@@ -191,8 +191,18 @@ ss -ltnp | grep 3306
 La base `gas_el_volcan` queda creada vacía. **No** se ejecuta ningún script
 `sql/`; fue eliminado. Flyway creará las tablas al arrancar el backend.
 
-> Reset destructivo solo para una demo nueva: `docker compose down -v` borra el
-> volumen y todos los datos. No usarlo en la base de entrega sin respaldo.
+> Reset destructivo solo para una demo nueva:
+>
+> ```bash
+> sudo docker compose \
+>   --env-file /etc/gas-el-volcan/mysql.env \
+>   -f /opt/gas-el-volcan/deploy/mysql-compose.yml \
+>   down -v
+> ```
+>
+> `-v` borra el volumen y todos los datos. Para detener el contenedor sin
+> borrar la base, ejecuta el mismo comando sin `-v`. No usar `-v` en la base de
+> entrega sin respaldo.
 
 ---
 
