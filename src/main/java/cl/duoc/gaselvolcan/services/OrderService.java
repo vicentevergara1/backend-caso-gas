@@ -14,6 +14,7 @@ import cl.duoc.gaselvolcan.repository.UserRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -24,6 +25,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class OrderService {
+    private static final BigDecimal MAX_TOTAL = new BigDecimal("9999999999.99");
+
     private final OrderRepository orders;
     private final ProductRepository products;
     private final UserRepository users;
@@ -45,9 +48,12 @@ public class OrderService {
         order.paymentMethod = request.paymentMethod();
         if (request.items().size() > 50)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Demasiados productos en el pedido");
+        List<CartLine> lines = request.items().stream()
+            .sorted(Comparator.comparing(CartLine::id))
+            .toList();
         Set<String> used = new HashSet<>();
         BigDecimal total = BigDecimal.ZERO;
-        for (CartLine line : request.items()) {
+        for (CartLine line : lines) {
             if (!used.add(line.id()))
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Producto repetido en el pedido");
             Product product = products.lockById(line.id())
@@ -60,17 +66,28 @@ public class OrderService {
             total = total.add(product.price.multiply(BigDecimal.valueOf(line.qty())));
             order.items.add(new OrderLine(order, product, line.qty()));
         }
-        order.total = total.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal roundedTotal = total.setScale(2, RoundingMode.HALF_UP);
+        if (roundedTotal.compareTo(MAX_TOTAL) > 0)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "El total del pedido excede el máximo permitido");
+        order.total = roundedTotal;
         return OrderView.from(orders.saveAndFlush(order));
     }
 
     @Transactional
     public OrderView updateStatus(Long id, OrderStatus next) {
-        OrderEntity order = orders.findById(id)
+        OrderEntity order = orders.lockById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido inexistente"));
-        if (!order.status.canTransitionTo(next))
+        OrderStatus previous = order.status;
+        if (!previous.canTransitionTo(next))
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Transición de estado no permitida: " + order.status + " -> " + next);
+                "Transición de estado no permitida: " + previous + " -> " + next);
+        if (next == OrderStatus.CANCELADO && previous != OrderStatus.CANCELADO) {
+            order.items.stream()
+                .sorted(Comparator.comparing(line -> line.productId))
+                .forEach(line -> products.lockById(line.productId)
+                    .ifPresent(product -> product.stock += line.quantity));
+        }
         order.status = next;
         return OrderView.from(orders.saveAndFlush(order));
     }

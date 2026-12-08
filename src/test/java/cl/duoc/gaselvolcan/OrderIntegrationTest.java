@@ -39,9 +39,13 @@ class OrderIntegrationTest {
     }
 
     private JsonNode createProduct(String token, int stock) throws Exception {
+        return createProduct(token, stock, "1234.56");
+    }
+
+    private JsonNode createProduct(String token, int stock, String price) throws Exception {
         String code = "ORD-" + UUID.randomUUID().toString().substring(0, 8);
         String body = "{\"code\":\"" + code + "\",\"name\":\"Cilindro de pedido\",\"category\":\"Cilindros\","
-            + "\"price\":1234.56,\"stock\":" + stock + ",\"criticalStock\":1,\"image\":\"5kg.png\"}";
+            + "\"price\":" + price + ",\"stock\":" + stock + ",\"criticalStock\":1,\"image\":\"5kg.png\"}";
         return json.readTree(http.perform(post("/api/v1/products").header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).content(body))
             .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
@@ -131,5 +135,58 @@ class OrderIntegrationTest {
                 .content(orderBody("no-existe", 1, "pedido-inexistente@gmail.com", "Calle 4")))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.error").value(containsString("Producto no disponible")));
+    }
+
+    @Test void cancellingOrderRestoresStockOnlyOnce() throws Exception {
+        String admin = adminToken();
+        JsonNode product = createProduct(admin, 10);
+        String productId = product.get("id").asText();
+        String client = clientToken("pedido-cancelado@gmail.com", "30000304");
+
+        String response = http.perform(post("/api/v1/orders").header("Authorization", "Bearer " + client)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(orderBody(productId, 2, "pedido-cancelado@gmail.com", "Calle 5")))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        long orderId = json.readTree(response).get("id").asLong();
+
+        http.perform(get("/api/v1/products/" + productId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.stock").value(8));
+
+        http.perform(patch("/api/v1/orders/" + orderId + "/status")
+                .header("Authorization", "Bearer " + admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"CANCELADO\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("CANCELADO"));
+
+        http.perform(get("/api/v1/products/" + productId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.stock").value(10));
+
+        http.perform(patch("/api/v1/orders/" + orderId + "/status")
+                .header("Authorization", "Bearer " + admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"CANCELADO\"}"))
+            .andExpect(status().isOk());
+
+        http.perform(get("/api/v1/products/" + productId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.stock").value(10));
+    }
+
+    @Test void totalAboveDatabasePrecisionIsRejected() throws Exception {
+        String admin = adminToken();
+        JsonNode product = createProduct(admin, 100, "9999999999.99");
+        String client = clientToken("pedido-maximo@gmail.com", "30000305");
+
+        http.perform(post("/api/v1/orders").header("Authorization", "Bearer " + client)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(orderBody(product.get("id").asText(), 50, "pedido-maximo@gmail.com", "Calle 6")))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error").value(containsString("máximo")));
+
+        http.perform(get("/api/v1/products/" + product.get("id").asText()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.stock").value(100));
     }
 }
