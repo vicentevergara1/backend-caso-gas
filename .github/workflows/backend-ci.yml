@@ -26,10 +26,16 @@ jobs:
         run: |
           node scripts/preparar-defensa.mjs
           docker compose --env-file .env.defensa -f docker-compose.yml -f compose.jars.yml up -d --no-build --wait --wait-timeout 120
-          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 \
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 2 --max-time 10 \
             http://localhost:8080/v3/api-docs | jq -e '.paths["/api/v1/orders"] != null'
-          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 \
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 2 --max-time 10 \
             http://localhost:8081/v3/api-docs | jq -e '.paths["/api/v1/deliveries/assign"] != null'
+      - name: Mostrar el diagnóstico si el arranque falla
+        if: failure()
+        run: |
+          if test -f .env.defensa; then
+            docker compose --env-file .env.defensa -f docker-compose.yml -f compose.jars.yml logs --tail 30
+          fi
       - name: Detener los servicios de la prueba
         if: always()
         run: |
