@@ -23,6 +23,8 @@ docker compose --env-file .env.defensa up -d --build
 
 El script crea `.env.defensa` con la cuenta administrativa, la configuración de la base y los secretos compartidos. Si ya existe, lo conserva. En la tienda usa `localhost` de forma consistente para que funcionen CORS y la cookie de renovación. Si un puerto está ocupado, modifica `BACKEND_HOST_PORT` o `DISPATCH_HOST_PORT` y ajusta esa URL en el frontend. [Arranque del frontend](https://github.com/vicentevergara1/CASO-GAS#defensa-con-datos-locales)
 
+El catálogo y el envío de contacto son públicos por defecto. Para exigir sesión desde la entrada según Forma C, agrega APP_PUBLIC_STORE=false a .env.defensa y VITE_PUBLIC_STORE=false al .env del frontend. Vuelve a iniciar los servicios después de cambiar la configuración.
+
 Para detener los servicios y conservar los datos, ejecuta `docker compose --env-file .env.defensa stop`.
 
 ### Iniciar con los JAR
