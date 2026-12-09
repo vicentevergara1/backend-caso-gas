@@ -123,7 +123,7 @@ public class SecurityConfig {
                                                    RequestRateLimiter rateLimiter,
                                                    ClientIpResolver clientIps,
                                                    @Value("${app.security.strict:false}") boolean strictSecurity,
-                                                   @Value("${app.public-store:false}") boolean publicStore,
+                                                   @Value("${app.public-store:true}") boolean publicStore,
                                                    @Value("${app.cors-origin}") String corsOrigin)
             throws Exception {
         List<String> origins = origins(corsOrigin);
