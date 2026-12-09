@@ -167,7 +167,7 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.PUT, "/api/v1/products/**").hasRole("ADMIN")
                     .requestMatchers(HttpMethod.DELETE, "/api/v1/products/**").hasRole("ADMIN")
                     .requestMatchers(HttpMethod.GET, "/api/v1/orders/mine").hasAnyRole("CLIENTE", "ADMIN")
-                    .requestMatchers(HttpMethod.PATCH, "/api/v1/orders/*/status").hasAnyRole("ADMIN", "VENDEDOR")
+                    .requestMatchers(HttpMethod.PATCH, "/api/v1/orders/*/status").hasRole("ADMIN")
                     .requestMatchers(HttpMethod.GET, "/api/v1/orders").hasAnyRole("ADMIN", "VENDEDOR", "OPERADORA")
                     .requestMatchers(HttpMethod.GET, "/api/v1/orders/*").hasAnyRole("ADMIN", "VENDEDOR", "OPERADORA", "CLIENTE")
                     .requestMatchers(HttpMethod.GET, "/api/v1/staff/drivers").hasAnyRole("ADMIN", "OPERADORA")

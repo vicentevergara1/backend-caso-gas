@@ -53,6 +53,16 @@ class FormaCIntegrationTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
     }
 
+    @Test
+    void sellerCanReadOrdersButCannotChangeStatus() throws Exception {
+        String seller = login("vendedor@duoc.cl", "Vendedor12");
+        http.perform(get("/api/v1/orders").header("Authorization", seller))
+            .andExpect(status().isOk());
+        http.perform(patch("/api/v1/orders/1/status").header("Authorization", seller)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"CANCELADO\"}"))
+            .andExpect(status().isForbidden());
+    }
+
     private String login(String email, String password) throws Exception {
         return "Bearer " + json.readTree(loginRequest(email, password).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString()).get("accessToken").asText();
