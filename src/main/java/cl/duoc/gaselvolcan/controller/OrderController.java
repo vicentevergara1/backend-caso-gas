@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/orders")
 @SecurityRequirement(name = "bearerAuth")
-@Tag(name = "Pedidos", description = "Compra simulada, listados y cambio de estado")
+@Tag(name = "Pedidos", description = "Registro de pedidos, listados y cambios de estado")
 public class OrderController {
     private final OrderService service;
 
@@ -45,7 +45,9 @@ public class OrderController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Obtiene el detalle de un pedido")
-    public OrderView one(@PathVariable Long id) { return service.one(id); }
+    public OrderView one(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return service.one(id, jwt.getSubject());
+    }
 
     @PatchMapping("/{id}/status")
     @Operation(summary = "Cambia el estado de un pedido")

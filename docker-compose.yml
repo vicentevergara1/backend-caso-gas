@@ -1,0 +1,61 @@
+name: gas-volcan-eft
+services:
+  db:
+    image: ${DB_IMAGE:-mysql:8.4.10}
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: gas_el_volcan
+      MYSQL_USER: ${DB_USER:-gas_app}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Define DB_ROOT_PASSWORD}
+    volumes:
+      - data:/var/lib/mysql
+      - ./deploy/init-despachos.sh:/docker-entrypoint-initdb.d/02-despachos.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+
+  backend:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 8080
+      SERVER_ADDRESS: 0.0.0.0
+      DB_URL: ${DB_URL:-jdbc:mysql://db:3306/gas_el_volcan?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC}
+      DB_USER: ${DB_USER:-gas_app}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:?Define JWT_SECRET_BASE64}
+      DISPATCH_INTERNAL_TOKEN: ${DISPATCH_INTERNAL_TOKEN:?Define DISPATCH_INTERNAL_TOKEN}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Define ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Define ADMIN_PASSWORD}
+    ports:
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8080}:8080"
+
+  despachos:
+    build: ./despachos
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DISPATCH_BIND_ADDRESS: 0.0.0.0
+      DISPATCH_DB_URL: ${DISPATCH_DB_URL:-jdbc:mysql://db:3306/gas_despachos?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC}
+      DB_USER: ${DB_USER:-gas_app}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET_BASE64: ${JWT_SECRET_BASE64}
+      DISPATCH_INTERNAL_TOKEN: ${DISPATCH_INTERNAL_TOKEN}
+      MAIN_API_BASE: http://backend:8080
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
+      APP_PUBLIC_DOCS: "true"
+    ports:
+      - "127.0.0.1:${DISPATCH_HOST_PORT:-8081}:8081"
+
+volumes:
+  data:

@@ -31,7 +31,7 @@ class DtoSerializationTest {
         JsonNode json = mapper.valueToTree(sampleUser());
 
         assertFields(json, "id", "run", "firstName", "lastName", "email", "birthDate",
-            "region", "commune", "address", "role");
+            "region", "commune", "address", "role", "enabled");
         assertThat(json.get("id").asLong()).isEqualTo(7L);
         assertThat(json.get("birthDate").asText()).isEqualTo("1990-05-20");
         assertThat(json.has("name")).isFalse();
@@ -44,7 +44,7 @@ class DtoSerializationTest {
         assertFields(json, "accessToken", "user");
         assertThat(json.get("accessToken").asText()).isEqualTo("access-token");
         assertFields(json.get("user"), "id", "run", "firstName", "lastName", "email",
-            "birthDate", "region", "commune", "address", "role");
+            "birthDate", "region", "commune", "address", "role", "enabled");
     }
 
     @Test
@@ -96,7 +96,7 @@ class DtoSerializationTest {
     private static UserView sampleUser() {
         return new UserView(7L, "12345678", "Ana", "Pérez", "ana@duoc.cl",
             LocalDate.of(1990, 5, 20), "Metropolitana", "Santiago",
-            "Av. Siempre Viva 742", "CLIENTE");
+            "Av. Siempre Viva 742", "CLIENTE", true);
     }
 
     private static void assertFields(JsonNode node, String... expected) {

@@ -8,7 +8,7 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(name = "usuario")
 public class UserAccount {
-    public enum Role { ROLE_ADMIN, ROLE_VENDEDOR, ROLE_CLIENTE }
+    public enum Role { ROLE_ADMIN, ROLE_VENDEDOR, ROLE_CLIENTE, ROLE_OPERADORA, ROLE_REPARTIDOR }
 
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
 
@@ -35,6 +35,8 @@ public class UserAccount {
 
     @Enumerated(EnumType.STRING) @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 25) public Role role;
+
+    @Column(nullable = false) public boolean enabled = true;
 
     protected UserAccount() {}
 

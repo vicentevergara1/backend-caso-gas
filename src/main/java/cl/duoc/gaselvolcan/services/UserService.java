@@ -59,6 +59,7 @@ public class UserService {
 
     @Transactional
     public UserView update(Long id, AdminUserRequest request) {
+        lockActiveAdministrators();
         UserAccount user = users.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario inexistente"));
         String email = request.email().trim().toLowerCase();
@@ -73,10 +74,8 @@ public class UserService {
         boolean revokeSessions = !user.email.equalsIgnoreCase(email)
             || user.role != nextRole
             || passwordChanged;
-        if (user.role == UserAccount.Role.ROLE_ADMIN && nextRole != UserAccount.Role.ROLE_ADMIN
-            && users.countByRole(UserAccount.Role.ROLE_ADMIN) <= 1)
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "No se puede quitar el rol al último administrador");
+        if (nextRole != UserAccount.Role.ROLE_ADMIN)
+            requireAnotherAdministrator(user);
 
         user.run = run;
         user.firstName = request.firstName().trim();
@@ -100,17 +99,48 @@ public class UserService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public List<UserView> activeDrivers() {
+        return users.findByRoleAndEnabledTrueOrderByNameAsc(UserAccount.Role.ROLE_REPARTIDOR)
+            .stream().map(UserView::from).toList();
+    }
+
+    @Transactional
+    public UserView changeEnabled(Long id, boolean enabled, String currentEmail) {
+        lockActiveAdministrators();
+        UserAccount user = users.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario inexistente"));
+        if (user.enabled == enabled) return UserView.from(user);
+        if (!enabled) {
+            if (user.email.equalsIgnoreCase(currentEmail))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "No puedes desactivar tu propia cuenta");
+            requireAnotherAdministrator(user);
+            refreshSessions.deleteByUserId(id);
+        }
+        user.enabled = enabled;
+        return UserView.from(user);
+    }
+
+    private void lockActiveAdministrators() {
+        users.lockActiveUsersByRole(UserAccount.Role.ROLE_ADMIN);
+    }
+
+    private void requireAnotherAdministrator(UserAccount user) {
+        if (user.enabled && user.role == UserAccount.Role.ROLE_ADMIN
+            && users.countByRoleAndEnabledTrue(UserAccount.Role.ROLE_ADMIN) <= 1)
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "No se puede desactivar, eliminar o cambiar el rol del último administrador activo");
+    }
+
     @Transactional
     public void delete(Long id, String currentEmail) {
+        lockActiveAdministrators();
         UserAccount user = users.findById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario inexistente"));
         if (user.email.equalsIgnoreCase(currentEmail))
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "No puedes eliminar tu propia cuenta");
-        if (user.role == UserAccount.Role.ROLE_ADMIN
-            && users.countByRole(UserAccount.Role.ROLE_ADMIN) <= 1)
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "No se puede eliminar al último administrador");
+        requireAnotherAdministrator(user);
         if (orders.existsByUserId(id))
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "El usuario tiene pedidos asociados");

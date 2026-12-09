@@ -105,6 +105,8 @@ public class AuthenticationService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sesión expirada");
         }
         UserAccount user = session.user;
+        if (!user.enabled)
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Cuenta desactivada");
         refreshSessions.delete(session);
         refreshSessions.flush();
         return createTokens(user);
