@@ -29,7 +29,7 @@ public class AdminController {
     public List<UserView> all() { return service.all(); }
 
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Crea un usuario con rol ADMIN, VENDEDOR o CLIENTE")
+    @Operation(summary = "Crea un usuario con el rol indicado")
     @ApiResponse(responseCode = "409", description = "Correo o RUN duplicado")
     public UserView create(@Valid @RequestBody AdminUserRequest request) {
         return service.create(request);
@@ -41,6 +41,16 @@ public class AdminController {
                            @Valid @RequestBody AdminUserRequest request) {
         return service.update(id, request);
     }
+
+    @PatchMapping("/{id}/active")
+    @Operation(summary = "Activa o desactiva una cuenta")
+    public UserView changeEnabled(@PathVariable Long id,
+                                  @Valid @RequestBody AccountState request,
+                                  @AuthenticationPrincipal Jwt jwt) {
+        return service.changeEnabled(id, request.enabled(), jwt.getSubject());
+    }
+
+    public record AccountState(@jakarta.validation.constraints.NotNull Boolean enabled) {}
 
     @DeleteMapping("/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Elimina un usuario sin pedidos y que no sea el último administrador")

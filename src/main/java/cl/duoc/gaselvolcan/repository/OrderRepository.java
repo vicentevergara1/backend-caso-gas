@@ -18,6 +18,9 @@ public interface OrderRepository extends JpaRepository<OrderEntity, Long> {
     @EntityGraph(attributePaths = "items")
     List<OrderEntity> findByUserIdOrderByCreatedAtDesc(Long userId);
 
+    @EntityGraph(attributePaths = "items")
+    Optional<OrderEntity> findByIdAndUserId(Long id, Long userId);
+
     @Override
     @EntityGraph(attributePaths = "items")
     Optional<OrderEntity> findById(Long id);

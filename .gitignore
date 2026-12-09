@@ -10,3 +10,4 @@ target/
 AGENTS.md
 .playwright-mcp
 docs/plan-correccion-backend.md
+.env.defensa

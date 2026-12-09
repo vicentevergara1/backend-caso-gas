@@ -1,0 +1,7 @@
+.git
+.idea
+node_modules
+target
+.env
+.env.*
+*.log

@@ -4,6 +4,8 @@ public enum OrderStatus {
     PENDIENTE,
     EN_PREPARACION,
     ENVIADO,
+    ASIGNADO,
+    EN_CAMINO,
     ENTREGADO,
     CANCELADO;
 
@@ -13,7 +15,7 @@ public enum OrderStatus {
             case PENDIENTE -> next == EN_PREPARACION || next == CANCELADO;
             case EN_PREPARACION -> next == ENVIADO || next == CANCELADO;
             case ENVIADO -> next == ENTREGADO;
-            case ENTREGADO, CANCELADO -> false;
+            case ASIGNADO, EN_CAMINO, ENTREGADO, CANCELADO -> false;
         };
     }
 }

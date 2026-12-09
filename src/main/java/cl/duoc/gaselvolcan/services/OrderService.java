@@ -14,6 +14,9 @@ import cl.duoc.gaselvolcan.repository.UserRepository;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import org.springframework.beans.factory.annotation.Value;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -31,8 +34,12 @@ public class OrderService {
     private final ProductRepository products;
     private final UserRepository users;
 
-    public OrderService(OrderRepository orders, ProductRepository products, UserRepository users) {
+    private final String dispatchKey;
+
+    public OrderService(OrderRepository orders, ProductRepository products, UserRepository users,
+                        @Value("${app.dispatch-internal-token:}") String dispatchKey) {
         this.orders = orders; this.products = products; this.users = users;
+        this.dispatchKey = dispatchKey;
     }
 
     @Transactional
@@ -79,7 +86,8 @@ public class OrderService {
         OrderEntity order = orders.lockById(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido inexistente"));
         OrderStatus previous = order.status;
-        if (!previous.canTransitionTo(next))
+        if (next == OrderStatus.ASIGNADO || next == OrderStatus.EN_CAMINO
+            || !previous.canTransitionTo(next))
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "Transición de estado no permitida: " + previous + " -> " + next);
         if (next == OrderStatus.CANCELADO && previous != OrderStatus.CANCELADO) {
@@ -98,9 +106,31 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public OrderView one(Long id) {
-        return OrderView.from(orders.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido inexistente")));
+    public OrderView one(Long id, String email) {
+        UserAccount actor = findUser(email);
+        var result = actor.role == UserAccount.Role.ROLE_CLIENTE
+            ? orders.findByIdAndUserId(id, actor.id) : orders.findById(id);
+        return result.map(OrderView::from)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido inexistente"));
+    }
+
+    @Transactional
+    public void updateDispatchStatus(Long id, OrderStatus next, String suppliedKey) {
+        if (dispatchKey.isBlank() || suppliedKey == null || !MessageDigest.isEqual(
+            dispatchKey.getBytes(StandardCharsets.UTF_8), suppliedKey.getBytes(StandardCharsets.UTF_8)))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Credencial de despachos inválida");
+        OrderStatus expected = switch (next) {
+            case ASIGNADO -> OrderStatus.PENDIENTE;
+            case EN_CAMINO -> OrderStatus.ASIGNADO;
+            case ENTREGADO -> OrderStatus.EN_CAMINO;
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Estado de despacho inválido");
+        };
+        OrderEntity order = orders.lockById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido inexistente"));
+        if (order.status == next) return;
+        if (order.status != expected)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El estado del pedido cambió");
+        order.status = next;
     }
 
     @Transactional(readOnly = true)

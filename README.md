@@ -4,9 +4,40 @@ Backend Java 17+ / Spring Boot 3.2.4 para la tienda React. Incluye MySQL/JPA con
 Flyway, REST CRUD, Swagger/OpenAPI, JWT, roles, sesiones refresh, pedidos con
 detalle, estados de pedido, administración de usuarios y contacto.
 
-La documentación de los cambios por fase está en [`docs/`](docs/README.md).
+El directorio `despachos/` contiene el segundo servicio Spring Boot. Atiende asignación, GPS, seguimiento y confirmación del pago. La documentación de los cambios por fase está en [`docs/`](docs/README.md).
 
-## Antes de iniciar
+## Defensa con datos locales
+
+Usa Docker Compose y Node 22 o posterior para iniciar MySQL y ambos servicios. La primera ejecución crea los esquemas, aplica las migraciones de la tienda y carga el catálogo de ensayo.
+
+~~~bash
+node scripts/preparar-defensa.mjs
+docker compose --env-file .env.defensa up -d --build
+~~~
+
+| Servicio | URL local |
+| --- | --- |
+| Tienda React | [localhost:5173/CASO-GAS/](http://localhost:5173/CASO-GAS/) |
+| Swagger de la tienda | [localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html) |
+| Swagger de despachos | [localhost:8081/swagger-ui/index.html](http://localhost:8081/swagger-ui/index.html) |
+
+El script crea `.env.defensa` con la cuenta administrativa, la configuración de la base y los secretos compartidos. Si ya existe, lo conserva. En la tienda usa `localhost` de forma consistente para que funcionen CORS y la cookie de renovación. Si un puerto está ocupado, modifica `BACKEND_HOST_PORT` o `DISPATCH_HOST_PORT` y ajusta esa URL en el frontend. [Arranque del frontend](https://github.com/vicentevergara1/CASO-GAS#defensa-con-datos-locales)
+
+Para detener los servicios y conservar los datos, ejecuta `docker compose --env-file .env.defensa stop`.
+
+### Iniciar con los JAR
+
+Si ya dispones de Java 17 y Maven, puedes compilar ambos servicios antes de levantar la defensa:
+
+~~~bash
+mvn -B verify
+mvn -B -f despachos/pom.xml verify
+docker compose --env-file .env.defensa -f docker-compose.yml -f compose.jars.yml up -d --no-build
+~~~
+
+En este modo Compose monta los dos archivos JAR de `target/` y `despachos/target/`. Si falta Java o Maven local, usa el comando con `--build`.
+
+## Arranque individual de la API de la tienda
 
 1. Tener Java 17 o Java 21, Maven 3.9+ y MySQL 8.4. La forma recomendada en
    este repositorio es MySQL en Docker; también puedes usar una instancia
@@ -323,8 +354,7 @@ mvn spotbugs:check
 mvn verify
 ```
 
-Estado local: **71 pruebas, 0 fallos** (70 H2 + 1 MySQL), SpotBugs sin
-hallazgos. En CI, OWASP dependency-check se ejecuta solo si existe el secret
+La suite principal combina pruebas con H2 y MySQL. En CI también se ejecutan las pruebas de `despachos/`. Para el análisis de dependencias, OWASP dependency-check se ejecuta solo si existe el secret
 `NVD_API_KEY`, necesario para descargar la base de vulnerabilidades. Sin ese
 secret el paso se omite y el job muestra un aviso.
 

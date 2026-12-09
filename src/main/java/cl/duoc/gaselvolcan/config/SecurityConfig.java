@@ -63,7 +63,7 @@ public class SecurityConfig {
             UserAccount account = users.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new org.springframework.security.core.userdetails.UsernameNotFoundException("Usuario inexistente"));
             return User.withUsername(account.email).password(account.passwordHash)
-                .authorities(account.role.name()).build();
+                .authorities(account.role.name()).disabled(!account.enabled).build();
         };
     }
 
@@ -102,7 +102,7 @@ public class SecurityConfig {
             if (subject == null || subject.isBlank())
                 return failure("Token sin usuario");
             UserAccount account = users.findByEmailIgnoreCase(subject).orElse(null);
-            if (account == null)
+            if (account == null || !account.enabled)
                 return failure("Usuario no válido");
             Object claim = token.getClaim("roles");
             if (!(claim instanceof List<?> roles))
@@ -123,6 +123,7 @@ public class SecurityConfig {
                                                    RequestRateLimiter rateLimiter,
                                                    ClientIpResolver clientIps,
                                                    @Value("${app.security.strict:false}") boolean strictSecurity,
+                                                   @Value("${app.public-store:false}") boolean publicStore,
                                                    @Value("${app.cors-origin}") String corsOrigin)
             throws Exception {
         List<String> origins = origins(corsOrigin);
@@ -154,15 +155,24 @@ public class SecurityConfig {
                     auth.requestMatchers(SWAGGER_PATHS).permitAll();
                 }
                 auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
-                        "/api/v1/auth/refresh", "/api/v1/auth/logout", "/api/v1/contact").permitAll()
-                    .requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/**",
-                        "/api/v1/categories").permitAll()
+                        "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll();
+                if (publicStore) {
+                    auth.requestMatchers(HttpMethod.POST, "/api/v1/contact").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/**",
+                            "/api/v1/categories").permitAll();
+                }
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/products/**",
+                        "/api/v1/categories").hasAnyRole("ADMIN", "VENDEDOR", "CLIENTE")
                     .requestMatchers(HttpMethod.POST, "/api/v1/products", "/api/v1/products/**").hasRole("ADMIN")
                     .requestMatchers(HttpMethod.PUT, "/api/v1/products/**").hasRole("ADMIN")
                     .requestMatchers(HttpMethod.DELETE, "/api/v1/products/**").hasRole("ADMIN")
                     .requestMatchers(HttpMethod.GET, "/api/v1/orders/mine").hasAnyRole("CLIENTE", "ADMIN")
-                    .requestMatchers(HttpMethod.PATCH, "/api/v1/orders/*/status").hasAnyRole("ADMIN", "VENDEDOR")
-                    .requestMatchers(HttpMethod.GET, "/api/v1/orders/**", "/api/v1/orders").hasAnyRole("ADMIN", "VENDEDOR")
+                    .requestMatchers(HttpMethod.PATCH, "/api/v1/orders/*/status").hasRole("ADMIN")
+                    .requestMatchers(HttpMethod.GET, "/api/v1/orders").hasAnyRole("ADMIN", "VENDEDOR", "OPERADORA")
+                    .requestMatchers(HttpMethod.GET, "/api/v1/orders/*").hasAnyRole("ADMIN", "VENDEDOR", "OPERADORA", "CLIENTE")
+                    .requestMatchers(HttpMethod.GET, "/api/v1/staff/drivers").hasAnyRole("ADMIN", "OPERADORA")
+                    .requestMatchers(HttpMethod.PATCH, "/api/v1/internal/orders/*/dispatch-status")
+                        .hasAnyRole("ADMIN", "OPERADORA", "REPARTIDOR")
                     .requestMatchers(HttpMethod.POST, "/api/v1/orders").hasAnyRole("ADMIN", "CLIENTE")
                     .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                     .anyRequest().authenticated();

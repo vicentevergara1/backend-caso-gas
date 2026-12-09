@@ -14,20 +14,20 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/products")
-@Tag(name = "Productos", description = "Catálogo público y CRUD para ADMIN")
+@Tag(name = "Productos", description = "Consulta de catálogo y gestión de productos")
 public class ProductController {
     private final ProductService service;
 
     public ProductController(ProductService service) { this.service = service; }
 
-    @GetMapping
+    @GetMapping @SecurityRequirement(name = "bearerAuth")
     @Operation(summary = "Lista el catálogo; criticalStock=true filtra stock bajo")
     public List<ProductView> all(
         @RequestParam(name = "criticalStock", defaultValue = "false") boolean criticalStock) {
         return service.all(criticalStock);
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/{id}") @SecurityRequirement(name = "bearerAuth")
     @Operation(summary = "Obtiene un producto por id")
     public ProductView one(@PathVariable String id) { return service.one(id); }
 
