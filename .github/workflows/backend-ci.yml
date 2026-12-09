@@ -22,6 +22,20 @@ jobs:
         run: mvn -B verify
       - name: Probar y empaquetar despachos
         run: mvn -B -f despachos/pom.xml verify
+      - name: Comprobar arranque local con MySQL y ambos servicios
+        run: |
+          node scripts/preparar-defensa.mjs
+          docker compose --env-file .env.defensa -f docker-compose.yml -f compose.jars.yml up -d --no-build --wait --wait-timeout 120
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 \
+            http://localhost:8080/v3/api-docs | jq -e '.paths["/api/v1/orders"] != null'
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 \
+            http://localhost:8081/v3/api-docs | jq -e '.paths["/api/v1/deliveries/assign"] != null'
+      - name: Detener los servicios de la prueba
+        if: always()
+        run: |
+          if test -f .env.defensa; then
+            docker compose --env-file .env.defensa -f docker-compose.yml -f compose.jars.yml down
+          fi
       - name: SpotBugs
         run: mvn -B spotbugs:check
       - name: OWASP dependency-check
